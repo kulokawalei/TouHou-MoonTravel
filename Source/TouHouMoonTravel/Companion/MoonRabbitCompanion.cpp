@@ -2,6 +2,7 @@
 
 #include "Companion/MoonRabbitCompanion.h"
 #include "Systems/TerminatorSubsystem.h"
+#include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -22,21 +23,18 @@ AMoonRabbitCompanion::AMoonRabbitCompanion()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
-	// 小月兔身体（随成长阶段变高、换装配色）
 	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyMesh"));
 	BodyMesh->SetupAttachment(RootScene);
 	BodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (CylFinder.Succeeded()) BodyMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) BodyMesh->SetMaterial(0, MatFinder.Object);
 
-	// 头部
 	HeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadMesh"));
 	HeadMesh->SetupAttachment(RootScene);
 	HeadMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (SphereFinder.Succeeded()) HeadMesh->SetStaticMesh(SphereFinder.Object);
 	if (MatFinder.Succeeded()) HeadMesh->SetMaterial(0, MatFinder.Object);
 
-	// 标志性的两只长兔耳！
 	LeftEarMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftEarMesh"));
 	LeftEarMesh->SetupAttachment(HeadMesh);
 	LeftEarMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -49,20 +47,29 @@ AMoonRabbitCompanion::AMoonRabbitCompanion()
 	if (CylFinder.Succeeded()) RightEarMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) RightEarMesh->SetMaterial(0, MatFinder.Object);
 
-	// 东方风味红白蝴蝶结（拾荒送给她后会戴上）
-	RibbonMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RibbonMesh"));
-	RibbonMesh->SetupAttachment(HeadMesh);
-	RibbonMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (CubeFinder.Succeeded()) RibbonMesh->SetStaticMesh(CubeFinder.Object);
-	if (MatFinder.Succeeded()) RibbonMesh->SetMaterial(0, MatFinder.Object);
+	// 可切换的东方风味头饰
+	AccessoryMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AccessoryMesh"));
+	AccessoryMesh->SetupAttachment(HeadMesh);
+	AccessoryMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (CubeFinder.Succeeded()) AccessoryMesh->SetStaticMesh(CubeFinder.Object);
+	if (MatFinder.Succeeded()) AccessoryMesh->SetMaterial(0, MatFinder.Object);
 
-	// 柔和月光光晕（方便在废墟里一眼认出她）
+	// 盖上的暖绒毛毯模型（盖毯子时出现！）
+	BlanketMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BlanketMesh"));
+	BlanketMesh->SetupAttachment(RootScene);
+	BlanketMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (CubeFinder.Succeeded()) BlanketMesh->SetStaticMesh(CubeFinder.Object);
+	if (MatFinder.Succeeded()) BlanketMesh->SetMaterial(0, MatFinder.Object);
+
 	SoftAuraLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("SoftAuraLight"));
 	SoftAuraLight->SetupAttachment(RootScene);
 	SoftAuraLight->SetRelativeLocation(FVector(0.0f, 0.0f, 90.0f));
 	SoftAuraLight->SetLightColor(FLinearColor(1.0f, 0.85f, 0.92f));
 	SoftAuraLight->SetIntensity(4500.0f);
 	SoftAuraLight->SetAttenuationRadius(480.0f);
+
+	UnlockedAccessories.Add(ERabbitAccessory::None);
+	UnlockedAccessories.Add(ERabbitAccessory::ReimuRibbon);
 }
 
 void AMoonRabbitCompanion::BeginPlay()
@@ -70,24 +77,15 @@ void AMoonRabbitCompanion::BeginPlay()
 	Super::BeginPlay();
 
 	BodyMatInst = BodyMesh->CreateAndSetMaterialInstanceDynamic(0);
-	if (UMaterialInstanceDynamic* HeadMID = HeadMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		HeadMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.99f, 0.96f, 0.94f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* EarMID1 = LeftEarMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		EarMID1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.86f, 0.90f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* EarMID2 = RightEarMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		EarMID2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.86f, 0.90f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* RibMID = RibbonMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		RibMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.18f, 0.22f, 1.0f));
-	}
+	AccessoryMatInst = AccessoryMesh->CreateAndSetMaterialInstanceDynamic(0);
+	if (auto* HeadMID = HeadMesh->CreateAndSetMaterialInstanceDynamic(0))     HeadMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.99f, 0.96f, 0.94f, 1.0f));
+	if (auto* EarMID1 = LeftEarMesh->CreateAndSetMaterialInstanceDynamic(0))  EarMID1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.86f, 0.90f, 1.0f));
+	if (auto* EarMID2 = RightEarMesh->CreateAndSetMaterialInstanceDynamic(0)) EarMID2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.86f, 0.90f, 1.0f));
+	if (auto* BlkMID = BlanketMesh->CreateAndSetMaterialInstanceDynamic(0))   BlkMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.72f, 0.56f, 1.0f));
 
+	BlanketMesh->SetVisibility(false);
 	RefreshAppearanceForStage();
+	RefreshAccessoryVisual();
 
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
 	{
@@ -111,7 +109,6 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 
 	HopAnimTime += DeltaTime;
 
-	// 未收养前在废墟里瑟瑟发抖
 	if (GrowthStage == ERabbitGrowthStage::NotFound)
 	{
 		const float Shiver = FMath::Sin(HopAnimTime * 14.0f) * 3.0f;
@@ -126,19 +123,33 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		return;
 	}
 
-	// 1. 在车内休息/探头看窗外
 	if (bStayingInRover || GrowthStage == ERabbitGrowthStage::BabyRabbit)
 	{
 		if (ALunarRover* Rover = Sub->GetRover())
 		{
 			FVector TargetLoc = Rover->GetPassengerSeatWorldLocation();
-			TargetLoc.Z += FMath::Sin(HopAnimTime * 3.2f) * 4.0f;
+			TargetLoc.Z += bIsSleepy ? (FMath::Sin(HopAnimTime * 1.4f) * 2.0f) : (FMath::Sin(HopAnimTime * 3.2f) * 4.0f);
 			SetActorLocation(TargetLoc);
+		}
+
+		// 巡航一段路程后进入可爱的“副驾打瞌睡”状态，提示玩家按 [C] 帮她盖毛毯！
+		if (!bIsSleepy && !bBlanketTucked)
+		{
+			SleepyAccumSec += DeltaTime;
+			if (SleepyAccumSec >= 55.0f)
+			{
+				bIsSleepy = true;
+				SleepyAccumSec = 0.0f;
+				SayBubble(FText::FromString(TEXT("呼啊…听着八音盒摇摇晃晃的好困呀…脑袋一点一点的…（按 [C] 打开车厢互动帮她盖毛毯）")), 9.0f);
+			}
 		}
 	}
 	else
 	{
-		// 2. 成长期/少女期下车伴行，软萌蹦跳跟随玩家
+		bIsSleepy = false;
+		bBlanketTucked = false;
+		BlanketMesh->SetVisibility(false);
+
 		if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
 		{
 			const FVector PlayerLoc = PlayerPawn->GetActorLocation();
@@ -148,7 +159,6 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 
 			if (Dist2D > 2000.0f)
 			{
-				// 防止绕圈跨点拉扯，瞬移回玩家身侧
 				SetActorLocation(FVector(OffsetTarget.X, OffsetTarget.Y, 0.0f));
 			}
 			else if (Dist2D > 45.0f)
@@ -164,17 +174,27 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		}
 	}
 
-	// 耳朵呼吸摇晃动画
-	const float EarWave = FMath::Sin(HopAnimTime * 2.8f) * 6.0f;
-	LeftEarMesh->SetRelativeRotation(FRotator(EarWave, 0.0f, -12.0f));
-	RightEarMesh->SetRelativeRotation(FRotator(-EarWave, 0.0f, 12.0f));
+	// 打瞌睡时脑袋轻点、耳朵垂软；清醒时耳朵元气轻晃
+	if (bIsSleepy || bBlanketTucked)
+	{
+		const float Nod = FMath::Sin(HopAnimTime * 1.5f) * 8.0f;
+		HeadMesh->SetRelativeRotation(FRotator(16.0f + Nod, 0.0f, 0.0f));
+		LeftEarMesh->SetRelativeRotation(FRotator(25.0f, 0.0f, -26.0f));
+		RightEarMesh->SetRelativeRotation(FRotator(25.0f, 0.0f, 26.0f));
+	}
+	else
+	{
+		HeadMesh->SetRelativeRotation(FRotator::ZeroRotator);
+		const float EarWave = FMath::Sin(HopAnimTime * 2.8f) * 6.0f;
+		LeftEarMesh->SetRelativeRotation(FRotator(EarWave, 0.0f, -12.0f));
+		RightEarMesh->SetRelativeRotation(FRotator(-EarWave, 0.0f, 12.0f));
+	}
 
-	// 定时自言自语温暖陪伴
 	IdleChatterTimer -= DeltaTime;
 	if (IdleChatterTimer <= 0.0f)
 	{
-		IdleChatterTimer = FMath::FRandRange(22.0f, 34.0f);
-		if (BubbleDisplayTimer <= 0.1f)
+		IdleChatterTimer = FMath::FRandRange(24.0f, 36.0f);
+		if (BubbleDisplayTimer <= 0.1f && !bBlanketTucked)
 		{
 			switch (GrowthStage)
 			{
@@ -191,11 +211,11 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 				}
 				else if (GetPersonalityBias() == ERabbitPersonalityBias::EnergeticTinker)
 				{
-					SayBubble(FText::FromString(TEXT("下一段路要不要再去路边立一座灯塔？我现在拧螺丝比以前熟练多啦！")), 7.0f);
+					SayBubble(FText::FromString(TEXT("下一段路要不要再去路边立一座灯塔或发光花坛？我现在拧螺丝比以前熟练多啦！")), 7.0f);
 				}
 				else
 				{
-					SayBubble(FText::FromString(TEXT("今天辛苦啦。要是累了，随时把车停在晨昏线最暖和的地方歇一会儿吧，我给你泡茶。")), 7.0f);
+					SayBubble(FText::FromString(TEXT("今天辛苦啦。要是累了，随时按 [V] 支起恒温小帐篷歇一会儿，和我聊聊心情吧。")), 7.0f);
 				}
 				break;
 			default:
@@ -216,10 +236,28 @@ void AMoonRabbitCompanion::AdoptRabbit()
 	bStayingInRover = true;
 	AffectionPoints = 10;
 	HeightCm = 76.0f;
+	EquippedAccessory = ERabbitAccessory::ReimuRibbon;
+
+	RecordHeightMark(1, TEXT("相遇的第一天！把她抱上月球车，用废品标尺在车壁划下第一道刻度。"));
 
 	RefreshAppearanceForStage();
+	RefreshAccessoryVisual();
 	OnStageChanged.Broadcast(GrowthStage);
-	SayBubble(FText::FromString(TEXT("你…愿意带我回家吗？那我要紧紧抓着你的衣角不放开咯！（按 [T] 摸耳朵/喂团子）")), 8.5f);
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayCycleCompleteFanfare();
+	}
+
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		Sub->AddJournalEntry(
+			FText::FromString(TEXT("废墟里的长耳朵 · 我们的相遇")),
+			FText::FromString(TEXT("在静海旧港废弃的玉兔观测站旁，捡到了抱着半块干团子发抖的小月兔。从今天起，这辆房车不再只有我一个人的呼吸声。"))
+		);
+	}
+
+	SayBubble(FText::FromString(TEXT("你…愿意带我回家吗？那我要紧紧抓着你的衣角不放开咯！（按 [T] 摸耳朵 / [C] 车厢互动 / [V] 露营聊天）")), 9.0f);
 }
 
 FText AMoonRabbitCompanion::PetAndChat(bool bFeedDango)
@@ -229,8 +267,17 @@ FText AMoonRabbitCompanion::PetAndChat(bool bFeedDango)
 		return FText::FromString(TEXT("先靠近路边的小月兔按 [E] 把她抱上车吧！"));
 	}
 
+	bIsSleepy = false;
+	bBlanketTucked = false;
+	BlanketMesh->SetVisibility(false);
+
 	AffectionPoints += bFeedDango ? 12 : 6;
 	TalkCareScore += bFeedDango ? 2.5f : 1.5f;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
 
 	FText Reply;
 	if (bFeedDango)
@@ -269,13 +316,161 @@ FText AMoonRabbitCompanion::PetAndChat(bool bFeedDango)
 	}
 
 	SayBubble(Reply, 7.0f);
-
-	// 亲密度足够时也可以立即检查成长
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
 	{
 		TryAdvanceGrowthStage(Sub->CurrentCycle);
 	}
 	return Reply;
+}
+
+FText AMoonRabbitCompanion::TuckBlanket()
+{
+	if (GrowthStage == ERabbitGrowthStage::NotFound)
+	{
+		return FText::FromString(TEXT("副驾还是空的，先去静海旧港接小月兔上车吧~"));
+	}
+
+	bStayingInRover = true;
+	bBlanketTucked = true;
+	bIsSleepy = false;
+	BlanketMesh->SetVisibility(true);
+	AffectionPoints += 10;
+	QuietCompanyScore += 2.2f;
+	TalkCareScore += 1.5f;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
+
+	FText Line;
+	if (GrowthStage == ERabbitGrowthStage::BabyRabbit)
+	{
+		Line = FText::FromString(TEXT("（轻轻给她盖上暖绒毛毯，调低了收音机音量）“唔…暖暖的…梦里也有蓝色的地球和你…”"));
+	}
+	else if (GrowthStage == ERabbitGrowthStage::GrowingRabbit)
+	{
+		Line = FText::FromString(TEXT("（把毛毯拉到她下巴，她迷迷糊糊地笑了笑）“再让我眯十分钟…下一段路换我帮你看路标…”"));
+	}
+	else
+	{
+		Line = FText::FromString(TEXT("（温柔地帮她披上毛毯，车厢进入静谧守候模式）“谢谢…有你在驾驶座上，我睡得比任何时候都安心。”"));
+	}
+
+	SayBubble(Line, 8.5f);
+	return Line;
+}
+
+void AMoonRabbitCompanion::UnlockAccessory(ERabbitAccessory Acc)
+{
+	if (!UnlockedAccessories.Contains(Acc))
+	{
+		UnlockedAccessories.Add(Acc);
+	}
+}
+
+FText AMoonRabbitCompanion::EquipNextUnlockedAccessory()
+{
+	if (UnlockedAccessories.Num() == 0)
+	{
+		UnlockedAccessories.Add(ERabbitAccessory::None);
+	}
+	int32 CurIdx = UnlockedAccessories.Find(EquippedAccessory);
+	CurIdx = (CurIdx == INDEX_NONE) ? 0 : ((CurIdx + 1) % UnlockedAccessories.Num());
+	EquipAccessory(UnlockedAccessories[CurIdx]);
+
+	const FString AccName = MoonTravelText::GetAccessoryDisplayName(EquippedAccessory).ToString();
+	const FText Reply = FText::FromString(FString::Printf(TEXT("戴上【%s】啦！快看看镜子，配我的长耳朵好不好看呀？"), *AccName));
+	SayBubble(Reply, 6.0f);
+	return Reply;
+}
+
+void AMoonRabbitCompanion::EquipAccessory(ERabbitAccessory Acc)
+{
+	EquippedAccessory = Acc;
+	RefreshAccessoryVisual();
+}
+
+FText AMoonRabbitCompanion::RespondToPlayerMood(EPlayerMoodTag Mood)
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		Sub->LastRecordedMood = Mood;
+	}
+
+	if (GrowthStage == ERabbitGrowthStage::NotFound)
+	{
+		return FText::FromString(TEXT("对着恒温炉火深呼吸了一口气。等捡到小月兔后，就有家人一起分享心事啦。"));
+	}
+
+	AffectionPoints += 12;
+	TalkCareScore += 3.0f;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
+
+	FText Reply;
+	switch (Mood)
+	{
+	case EPlayerMoodTag::TiredNeedRest:
+		Reply = (GrowthStage == ERabbitGrowthStage::MaidenRabbit)
+			? FText::FromString(TEXT("辛苦啦，今天已经非常非常努力了。把手交给我，不赶路也没关系，我们就留在晨昏线最温暖的地方吹风吧。"))
+			: FText::FromString(TEXT("呼呼~ 痛痛和疲惫都飞走吧！我把软软的耳朵借你靠一会儿，咱们先吃颗热团子歇歇好不好？"));
+		break;
+
+	case EPlayerMoodTag::HappyLittleThing:
+		Reply = FText::FromString(TEXT("哇！！听见你今天有开心的小事，我的兔耳朵都忍不住跟着晃起来啦！快记进我们的环月手账里，让蓝色地球也听见！"));
+		break;
+
+	case EPlayerMoodTag::AnxiousNeedTalk:
+		Reply = (GrowthStage == ERabbitGrowthStage::MaidenRabbit)
+			? FText::FromString(TEXT("没关系，烦心的事情慢慢说给我听就好。就算全世界都很吵，在月球这辆小小房车里，我永远站在你这边。"))
+			: FText::FromString(TEXT("虽然我还不太懂大人的烦恼，但我知道把不开心的事装进火箭发射到外太空就会轻松一点！我会一直牵着你的手的！"));
+		break;
+
+	case EPlayerMoodTag::QuietCompany:
+	default:
+		QuietCompanyScore += 3.0f;
+		Reply = FText::FromString(TEXT("嗯，那我们什么都不说。就听着恒温炉轻轻噼啪响、看着窗外挂在夜空里的蓝色地球，安安静静待在一起。"));
+		break;
+	}
+
+	SayBubble(Reply, 9.5f);
+
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		Sub->AddJournalEntry(
+			FText::FromString(FString::Printf(TEXT("篝火树洞 · %s"), *MoonTravelText::GetMoodDisplayName(Mood).ToString())),
+			FText::FromString(FString::Printf(TEXT("在路边支起恒温小帐篷聊了会儿心里话。%s回我说：“%s”"), *RabbitName.ToString(), *Reply.ToString()))
+		);
+	}
+	return Reply;
+}
+
+FText AMoonRabbitCompanion::ListenToBedtimeStory(int32 StoryIndex)
+{
+	static const TCHAR* Stories[5] = {
+		TEXT("【竹取物语 · 辉夜的竹简】“很久以前，竹林里降生了一位发光的月之公主。她虽回到月球，却永远怀念着人间热腾腾的饭菜与爱她的人。” ——小月兔轻声说：“我比辉夜公主幸运，因为爱我的人就在月球上陪着我呀。”"),
+		TEXT("【永远亭的捣药声】“地面上有座藏在迷途竹林里的宅邸，里面住着一只学会微笑的逃亡月兔。” ——小月兔眼睛发亮：“那就是铃仙前辈吧！”"),
+		TEXT("【魔法之森的发光蘑菇】“穿过浓雾森林，有位黑白衣服的少女总爱骑着扫帚在夜空撒下星星。” ——小月兔笑道：“难怪总有半截扫帚从隙间掉上来！”"),
+		TEXT("【雾之湖的冰晶妖精】“地球的夏天有个清凉的湖泊，蓝色翅膀的小妖精总宣称自己是最强的。” ——小月兔好奇：“不知道月球黑夜和她比，哪个更冷呢？”"),
+		TEXT("【晨昏线上的约定】“有人在灼热与极寒之间走出了一条发光的花路，一圈又一圈，把寂静荒原走成了故乡。” ——小月兔靠在你肩头：“这就是我们的故事对不对？”")
+	};
+
+	const int32 Clamped = FMath::Clamp(StoryIndex, 0, 4);
+	AffectionPoints += 10;
+	TalkCareScore += 2.0f;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
+
+	const FText StoryText = FText::FromString(Stories[Clamped]);
+	SayBubble(StoryText, 10.0f);
+	return StoryText;
 }
 
 bool AMoonRabbitCompanion::ToggleFollowPlayer()
@@ -287,7 +482,7 @@ bool AMoonRabbitCompanion::ToggleFollowPlayer()
 
 	if (GrowthStage == ERabbitGrowthStage::BabyRabbit)
 	{
-		SayBubble(FText::FromString(TEXT("我现在还太小啦，还没有合身的月兔宇航服…等我再长大一点，就能陪你一起下车捡宝贝咯！")), 6.0f);
+		SayBubble(FText::FromString(TEXT("我现在还太小啦，还没有合身的月兔宇航服…等我再长大一点（绕完第1圈或亲密度达40），就能陪你下车捡宝贝咯！")), 6.5f);
 		bStayingInRover = true;
 		return false;
 	}
@@ -339,14 +534,23 @@ void AMoonRabbitCompanion::OnCycleCompleted(int32 NewCycleNumber)
 		return;
 	}
 
-	// 每绕月一圈回家量一次身高（车厢墙上的身高刻痕！）
 	if (HeightCm < 156.0f)
 	{
-		HeightCm = FMath::Min(156.0f, HeightCm + FMath::FRandRange(10.0f, 14.0f));
+		HeightCm = FMath::Min(156.0f, HeightCm + FMath::FRandRange(11.0f, 15.0f));
 	}
 	AffectionPoints += 15;
 
+	RecordHeightMark(NewCycleNumber, FString::Printf(TEXT("第 %d 圈归家量身高！车厢壁上的刻痕又往上移了一截！"), NewCycleNumber));
 	TryAdvanceGrowthStage(NewCycleNumber);
+}
+
+void AMoonRabbitCompanion::RecordHeightMark(int32 CycleNum, const FString& RemarkStr)
+{
+	FHeightMarkRecord Mark;
+	Mark.CycleNumber = CycleNum;
+	Mark.HeightCm = HeightCm;
+	Mark.Remark = FText::FromString(RemarkStr);
+	HeightMarks.Add(Mark);
 }
 
 void AMoonRabbitCompanion::TryAdvanceGrowthStage(int32 CurrentCycle)
@@ -357,7 +561,7 @@ void AMoonRabbitCompanion::TryAdvanceGrowthStage(int32 CurrentCycle)
 		HeightCm = FMath::Max(HeightCm, 114.0f);
 		RefreshAppearanceForStage();
 		OnStageChanged.Broadcast(GrowthStage);
-		SayBubble(FText::FromString(TEXT("快看车厢上的身高刻痕！我长高啦！现在按 [G] 可以让我穿小宇航服陪你一起下车拾荒咯！")), 9.0f);
+		SayBubble(FText::FromString(TEXT("快看车厢上的身高刻痕！我进入【成长期】啦！现在按 [G] 可以让我穿迷你宇航服陪你一起下车拾荒咯！")), 9.5f);
 	}
 	else if (GrowthStage == ERabbitGrowthStage::GrowingRabbit && (CurrentCycle >= 4 || AffectionPoints >= 90))
 	{
@@ -365,7 +569,7 @@ void AMoonRabbitCompanion::TryAdvanceGrowthStage(int32 CurrentCycle)
 		HeightCm = FMath::Max(HeightCm, 152.0f);
 		RefreshAppearanceForStage();
 		OnStageChanged.Broadcast(GrowthStage);
-		SayBubble(FText::FromString(TEXT("不知不觉已经一起绕过好几圈月亮啦…谢谢你把我养大。以后换我来照顾容易累的你，好不好？")), 9.5f);
+		SayBubble(FText::FromString(TEXT("不知不觉已经长成【少女期】啦…谢谢你把我养大。以后换我来照顾容易累的你，好不好？")), 9.5f);
 	}
 }
 
@@ -390,7 +594,7 @@ FText AMoonRabbitCompanion::GetOffscreenCalloutText(float DistanceToRover, float
 {
 	if (GrowthStage == ERabbitGrowthStage::NotFound)
 	{
-		return FText::FromString(TEXT("月球车方向"));
+		return FText::FromString(TEXT("月球车方向（按 [H] 闪灯）"));
 	}
 
 	const bool bTooCold = PlayerTempC < 0.0f;
@@ -471,11 +675,51 @@ void AMoonRabbitCompanion::SayBubble(const FText& Text, float Duration)
 	OnRabbitSpoke.Broadcast(Text);
 }
 
+void AMoonRabbitCompanion::ApplyLoadedState(
+	ERabbitGrowthStage InStage, int32 InAffection, float InHeightCm,
+	float InTalk, float InCoop, float InQuiet,
+	ERabbitAccessory InEquipped, const TArray<ERabbitAccessory>& InUnlocked,
+	const TArray<FHeightMarkRecord>& InMarks, EPlayerMoodTag LastMood)
+{
+	GrowthStage = InStage;
+	AffectionPoints = InAffection;
+	HeightCm = InHeightCm;
+	TalkCareScore = InTalk;
+	CoopExploreScore = InCoop;
+	QuietCompanyScore = InQuiet;
+	EquippedAccessory = InEquipped;
+	if (InUnlocked.Num() > 0) UnlockedAccessories = InUnlocked;
+	HeightMarks = InMarks;
+
+	RefreshAppearanceForStage();
+	RefreshAccessoryVisual();
+
+	// 长期情绪记忆：根据玩家上次离开前倾诉的心情，上线后主动温柔回应！
+	if (GrowthStage != ERabbitGrowthStage::NotFound)
+	{
+		if (LastMood == EPlayerMoodTag::TiredNeedRest)
+		{
+			SayBubble(FText::FromString(TEXT("欢迎回来！我记得上次你说有点累…今天不赶路也没关系，茶已经泡好啦，我们在这里多吹会儿风吧~")), 9.5f);
+		}
+		else if (LastMood == EPlayerMoodTag::AnxiousNeedTalk)
+		{
+			SayBubble(FText::FromString(TEXT("你回来啦！上次的烦心事好一点了吗？随时可以按 [V] 支起帐篷再和我说说哦，我一直都在。")), 9.5f);
+		}
+		else if (LastMood == EPlayerMoodTag::HappyLittleThing)
+		{
+			SayBubble(FText::FromString(TEXT("欢迎回来！希望今天也有像上次一样让你开心的小事发生，咱们出发看蓝地球吧~")), 8.5f);
+		}
+		else
+		{
+			SayBubble(FText::FromString(TEXT("欢迎回到月球晨昏线！我一直守在车里等你回来呢~")), 7.5f);
+		}
+	}
+}
+
 void AMoonRabbitCompanion::RefreshAppearanceForStage()
 {
-	// 不同成长阶段真实改变体型、兔耳比例与服饰配色！
 	float ScaleMul = 0.65f;
-	FLinearColor OutfitColor(0.95f, 0.85f, 0.72f, 1.0f); // 幼兔期：旧毯子暖米色小披风
+	FLinearColor OutfitColor(0.95f, 0.85f, 0.72f, 1.0f);
 
 	switch (GrowthStage)
 	{
@@ -486,11 +730,11 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 		break;
 	case ERabbitGrowthStage::GrowingRabbit:
 		ScaleMul = 0.86f;
-		OutfitColor = FLinearColor(0.56f, 0.76f, 0.98f, 1.0f); // 成长期：迷你月兔宇航服天蓝色
+		OutfitColor = FLinearColor(0.56f, 0.76f, 0.98f, 1.0f);
 		break;
 	case ERabbitGrowthStage::MaidenRabbit:
 		ScaleMul = 1.12f;
-		OutfitColor = FLinearColor(0.76f, 0.48f, 0.92f, 1.0f); // 少女期：典雅月都淡紫礼裙（致敬铃仙/月兔）
+		OutfitColor = FLinearColor(0.76f, 0.48f, 0.92f, 1.0f);
 		break;
 	}
 
@@ -500,7 +744,9 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 	HeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 84.0f * ScaleMul));
 	HeadMesh->SetRelativeScale3D(FVector(0.46f * ScaleMul, 0.46f * ScaleMul, 0.46f * ScaleMul));
 
-	// 幼兔期耳朵相对脑袋特别长，非常软萌
+	BlanketMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 32.0f * ScaleMul));
+	BlanketMesh->SetRelativeScale3D(FVector(0.52f * ScaleMul, 0.52f * ScaleMul, 0.56f * ScaleMul));
+
 	const float EarLen = (GrowthStage == ERabbitGrowthStage::BabyRabbit || GrowthStage == ERabbitGrowthStage::NotFound) ? 1.35f : 1.05f;
 	LeftEarMesh->SetRelativeLocation(FVector(0.0f, -22.0f, 52.0f));
 	LeftEarMesh->SetRelativeScale3D(FVector(0.24f, 0.24f, EarLen));
@@ -508,12 +754,51 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 	RightEarMesh->SetRelativeLocation(FVector(0.0f, 22.0f, 52.0f));
 	RightEarMesh->SetRelativeScale3D(FVector(0.24f, 0.24f, EarLen));
 
-	RibbonMesh->SetRelativeLocation(FVector(24.0f, 0.0f, 36.0f));
-	RibbonMesh->SetRelativeScale3D(FVector(0.18f, 0.55f, 0.24f));
-	RibbonMesh->SetVisibility(GrowthStage != ERabbitGrowthStage::NotFound);
-
 	if (BodyMatInst)
 	{
 		BodyMatInst->SetVectorParameterValue(TEXT("Color"), OutfitColor);
+	}
+	RefreshAccessoryVisual();
+}
+
+void AMoonRabbitCompanion::RefreshAccessoryVisual()
+{
+	if (GrowthStage == ERabbitGrowthStage::NotFound || EquippedAccessory == ERabbitAccessory::None)
+	{
+		AccessoryMesh->SetVisibility(false);
+		return;
+	}
+
+	AccessoryMesh->SetVisibility(true);
+	FLinearColor AccColor(0.92f, 0.18f, 0.22f, 1.0f);
+	switch (EquippedAccessory)
+	{
+	case ERabbitAccessory::ReimuRibbon:
+		AccColor = FLinearColor(0.92f, 0.18f, 0.22f, 1.0f);
+		AccessoryMesh->SetRelativeLocation(FVector(24.0f, 0.0f, 38.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.18f, 0.62f, 0.24f));
+		break;
+	case ERabbitAccessory::MarisaStarClip:
+		AccColor = FLinearColor(1.0f, 0.86f, 0.22f, 1.0f);
+		AccessoryMesh->SetRelativeLocation(FVector(20.0f, 28.0f, 32.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.26f, 0.26f, 0.26f));
+		break;
+	case ERabbitAccessory::ReisenEarpiece:
+		AccColor = FLinearColor(0.76f, 0.44f, 0.98f, 1.0f);
+		AccessoryMesh->SetRelativeLocation(FVector(10.0f, -34.0f, 44.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.20f, 0.20f, 0.42f));
+		break;
+	case ERabbitAccessory::HecatiaCrown:
+		AccColor = FLinearColor(0.28f, 0.72f, 0.98f, 1.0f);
+		AccessoryMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.46f, 0.46f, 0.22f));
+		break;
+	default:
+		break;
+	}
+
+	if (AccessoryMatInst)
+	{
+		AccessoryMatInst->SetVectorParameterValue(TEXT("Color"), AccColor);
 	}
 }

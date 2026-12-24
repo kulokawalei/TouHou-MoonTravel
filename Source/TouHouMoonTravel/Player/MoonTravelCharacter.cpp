@@ -2,13 +2,17 @@
 
 #include "Player/MoonTravelCharacter.h"
 #include "Systems/TerminatorSubsystem.h"
+#include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
 #include "Companion/MoonRabbitCompanion.h"
 #include "World/MoonScrapPickup.h"
 #include "World/RoadFacility.h"
 #include "World/HomeDomeBase.h"
+#include "World/TouhouEncounterActor.h"
+#include "World/CampTentActor.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -28,10 +32,8 @@ AMoonTravelCharacter::AMoonTravelCharacter()
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
 	GetCharacterMovement()->MaxWalkSpeed = 520.0f;
-	GetCharacterMovement()->GravityScale = 0.55f; // 月球轻盈低重力手感
+	GetCharacterMovement()->GravityScale = 0.55f;
 
-	// 俯斜横版卷轴相机：始终以玩家为中心！
-	// Yaw = -90° 朝向 -Y，使得屏幕右方 = +X（载具行驶方向），屏幕上方 = -Y，屏幕下方 = +Y
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->TargetArmLength = 1550.0f;
@@ -48,7 +50,6 @@ AMoonTravelCharacter::AMoonTravelCharacter()
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 
-	// 宇航员占位白模
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
@@ -83,20 +84,11 @@ void AMoonTravelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (UMaterialInstanceDynamic* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.94f, 0.98f, 1.0f)); // 洁白宇航服
-	}
-	if (UMaterialInstanceDynamic* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.72f, 0.22f, 1.0f)); // 金色宇航面罩
-	}
-	if (UMaterialInstanceDynamic* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.78f, 0.42f, 1.0f)); // 对应概念图绿圈辨识色
-	}
+	if (auto* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.94f, 0.98f, 1.0f));
+	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))   M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.72f, 0.22f, 1.0f));
+	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0)) M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.78f, 0.42f, 1.0f));
 
-	ShowNotice(FText::FromString(TEXT("欢迎来到月球晨昏线！沿红线开着月球车出发，去静海旧港看看吧~")), 8.0f);
+	ShowNotice(FText::FromString(TEXT("欢迎来到月球晨昏线！沿红线开月球车出发，去静海旧港废墟迎接小月兔吧~")), 8.5f);
 }
 
 void AMoonTravelCharacter::Tick(float DeltaTime)
@@ -111,9 +103,9 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
 
-	// 上车时将角色附着在月球车位置并拉远视窗；下车时限制在上下白线范围内
-	const float DesiredArm = bInRover ? 2100.0f : 1450.0f;
-	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredArm, DeltaTime, 4.0f);
+	// 沉浸巡航模式时镜头微拉远并更平滑，适合挂机看风景
+	const float DesiredArm = bAmbientCruiseMode ? 2450.0f : (bInRover ? 2100.0f : 1450.0f);
+	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredArm, DeltaTime, 3.8f);
 
 	if (bInRover && Rover)
 	{
@@ -121,7 +113,6 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	}
 	else if (Sub)
 	{
-		// 概念图白线边界约束：玩家只能在地图范围 [-MapHalfWidthY, +MapHalfWidthY] 内探索
 		FVector Loc = GetActorLocation();
 		const float ClampedY = FMath::Clamp(Loc.Y, -Sub->MapHalfWidthY + 80.0f, Sub->MapHalfWidthY - 80.0f);
 		const float ClampedX = FMath::Clamp(Loc.X, -600.0f, Sub->LoopLength + 600.0f);
@@ -133,12 +124,24 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 		}
 	}
 
+	// 离开露营帐篷太远时自动收起帐篷
+	if (ActiveCampTent && FVector::Dist2D(GetActorLocation(), ActiveCampTent->GetActorLocation()) > 950.0f)
+	{
+		ActiveCampTent->Destroy();
+		ActiveCampTent = nullptr;
+	}
+
 	UpdateThermalState(DeltaTime);
 	UpdateContextPrompt();
 }
 
 void AMoonTravelCharacter::ApplyPlanarMoveInput(float RightX, float UpNegY)
 {
+	if (CurrentMenuMode != EMoonMenuMode::None)
+	{
+		return;
+	}
+
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
 
@@ -162,7 +165,6 @@ void AMoonTravelCharacter::ApplyPlanarMoveInput(float RightX, float UpNegY)
 	}
 	if (FMath::Abs(UpNegY) > KINDA_SMALL_NUMBER)
 	{
-		// 屏幕上方为 -Y，因此按 W (UpNegY > 0) 朝 -Y 移动
 		AddMovementInput(FVector(0.0f, -1.0f, 0.0f), UpNegY);
 	}
 }
@@ -170,10 +172,7 @@ void AMoonTravelCharacter::ApplyPlanarMoveInput(float RightX, float UpNegY)
 void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
-	{
-		return;
-	}
+	if (!Sub) return;
 
 	if (bInRover)
 	{
@@ -181,6 +180,16 @@ void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 		ThermalProtectionSource = TEXT("月球车温暖车厢");
 		CurrentAmbientTempC = Sub->ComfortableTempC;
 		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 24.0f * DeltaTime, 0.0f, 100.0f);
+		return;
+	}
+
+	// 露营恒温帐篷同样提供舒适温暖
+	if (ActiveCampTent && FVector::Dist2D(GetActorLocation(), ActiveCampTent->GetActorLocation()) <= 480.0f)
+	{
+		bInThermalProtection = true;
+		ThermalProtectionSource = TEXT("恒温露营小帐篷");
+		CurrentAmbientTempC = 24.0f;
+		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 22.0f * DeltaTime, 0.0f, 100.0f);
 		return;
 	}
 
@@ -192,13 +201,11 @@ void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 	}
 	else
 	{
-		// 处于极寒或灼热区，宇航服热舒适度缓慢下降
 		const float Severity = (CurrentAmbientTempC < 0.0f)
 			? FMath::Clamp(-CurrentAmbientTempC / 120.0f, 0.25f, 1.8f)
 			: FMath::Clamp((CurrentAmbientTempC - 45.0f) / 75.0f, 0.25f, 1.8f);
 		SuitComfortPercent = FMath::Clamp(SuitComfortPercent - 6.5f * Severity * DeltaTime, 0.0f, 100.0f);
 
-		// 治愈向兜底机制：舒适度归零不会死亡，而是触发月球车安全索温柔拉回车厢取暖！
 		if (SuitComfortPercent <= 0.1f)
 		{
 			if (ALunarRover* Rover = Sub->GetRover())
@@ -224,22 +231,20 @@ void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 void AMoonTravelCharacter::UpdateContextPrompt()
 {
 	ContextInteractPrompt = FText::GetEmpty();
+	if (CurrentMenuMode != EMoonMenuMode::None) return;
 
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
-	{
-		return;
-	}
+	if (!Sub) return;
 
 	if (bInRover)
 	{
-		ContextInteractPrompt = FText::FromString(TEXT("[E] 下车拾荒   |   [A/D] 手动驾驶   |   [Q] 切换自动巡航   |   [R] 换东方磁带"));
+		ContextInteractPrompt = FText::FromString(TEXT("[E] 下车拾荒  |  [C] 车厢微交互(盖毯/涂鸦/发饰)  |  [V] 停车露营情绪树洞  |  [Z] 沉浸巡航"));
 		return;
 	}
 
 	const FVector MyLoc = GetActorLocation();
 
-	// 1. 检测路边待收养的小月兔
+	// 1. 路边待收养的小月兔
 	if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 	{
 		if (Rabbit->GrowthStage == ERabbitGrowthStage::NotFound && FVector::Dist2D(MyLoc, Rabbit->GetActorLocation()) <= 280.0f)
@@ -249,7 +254,20 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 		}
 	}
 
-	// 2. 检测附近垃圾/漂流物
+	// 2. 路侧东方客串实体（铃瑚清兰团子补给站 / 秘封俱乐部星光残影）
+	for (TActorIterator<ATouhouEncounterActor> It(GetWorld()); It; ++It)
+	{
+		if (ATouhouEncounterActor* Enc = *It)
+		{
+			if (FVector::Dist2D(MyLoc, Enc->GetActorLocation()) <= 360.0f)
+			{
+				ContextInteractPrompt = Enc->GetInteractPrompt();
+				return;
+			}
+		}
+	}
+
+	// 3. 附近废品/漂流物
 	AMoonScrapPickup* NearestScrap = nullptr;
 	float BestScrapDist = 250.0f;
 	for (TActorIterator<AMoonScrapPickup> It(GetWorld()); It; ++It)
@@ -271,7 +289,7 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 		return;
 	}
 
-	// 3. 检测附近路侧永久设施
+	// 4. 附近永久设施
 	for (const TWeakObjectPtr<ARoadFacility>& WeakFac : Sub->GetFacilities())
 	{
 		if (ARoadFacility* Fac = WeakFac.Get())
@@ -284,7 +302,7 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 		}
 	}
 
-	// 4. 检测月球车上车距离
+	// 5. 月球车上车
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
 		if (FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 380.0f)
@@ -294,7 +312,7 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 		}
 	}
 
-	// 5. 检测家园穹顶升级提示
+	// 6. 家园穹顶升级 & 茶会
 	if (AHomeDomeBase* Dome = Sub->GetHomeDome())
 	{
 		if (FVector::Dist2D(MyLoc, Dome->GetActorLocation()) <= Dome->GetSafeRadius())
@@ -306,6 +324,8 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 
 void AMoonTravelCharacter::PrimaryInteract()
 {
+	if (CurrentMenuMode != EMoonMenuMode::None) return;
+
 	if (bInRover)
 	{
 		ToggleEnterExitRover();
@@ -313,25 +333,36 @@ void AMoonTravelCharacter::PrimaryInteract()
 	}
 
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
-	{
-		return;
-	}
+	if (!Sub) return;
 
 	const FVector MyLoc = GetActorLocation();
 
-	// 1. 优先收养路边的小月兔
+	// 1. 收养小月兔
 	if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 	{
 		if (Rabbit->GrowthStage == ERabbitGrowthStage::NotFound && FVector::Dist2D(MyLoc, Rabbit->GetActorLocation()) <= 280.0f)
 		{
 			Rabbit->AdoptRabbit();
 			ShowNotice(FText::FromString(TEXT("你在月面废墟里捡到了一只小月兔！她现在住进了你的月球车。")), 7.0f);
+			Sub->SaveJourneyToDisk(this);
 			return;
 		}
 	}
 
-	// 2. 拾取最近的废品/月都遗物/幻想乡漂流物
+	// 2. 与东方客串实体交互（铃瑚清兰团子商店 / 秘封俱乐部残影）
+	for (TActorIterator<ATouhouEncounterActor> It(GetWorld()); It; ++It)
+	{
+		if (ATouhouEncounterActor* Enc = *It)
+		{
+			if (FVector::Dist2D(MyLoc, Enc->GetActorLocation()) <= 360.0f)
+			{
+				Enc->InteractWithEncounter(this);
+				return;
+			}
+		}
+	}
+
+	// 3. 拾取最近的废品/遗物/漂流物
 	AMoonScrapPickup* NearestScrap = nullptr;
 	float BestDist = 250.0f;
 	for (TActorIterator<AMoonScrapPickup> It(GetWorld()); It; ++It)
@@ -355,7 +386,27 @@ void AMoonTravelCharacter::PrimaryInteract()
 		case EScrapCategory::MoonCapitalRelic: Inventory.MoonCapitalRelic += NearestScrap->Quantity; break;
 		case EScrapCategory::GensokyoDrift:    Inventory.GensokyoDrift += NearestScrap->Quantity; break;
 		}
-		ShowNotice(FText::FromString(FString::Printf(TEXT("拾取了【%s】x%d！"), *NearestScrap->ItemName.ToString(), NearestScrap->Quantity)), 4.5f);
+
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+		{
+			Audio->PlayPickupChime();
+		}
+
+		// 若捡到辉夜竹简或磁带，解锁隐藏睡前故事或磁带！
+		const FString NameStr = NearestScrap->ItemName.ToString();
+		if (NameStr.Contains(TEXT("竹简")) || NameStr.Contains(TEXT("绘本")))
+		{
+			Sub->BambooStoriesUnlocked = FMath::Min(5, Sub->BambooStoriesUnlocked + 1);
+		}
+		else if (NameStr.Contains(TEXT("磁带")) || NameStr.Contains(TEXT("乐谱")))
+		{
+			if (ALunarRover* Rover = Sub->GetRover())
+			{
+				Rover->UnlockNextHiddenTape();
+			}
+		}
+
+		ShowNotice(FText::FromString(FString::Printf(TEXT("拾取了【%s】x%d！"), *NameStr, NearestScrap->Quantity)), 4.5f);
 
 		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 		{
@@ -370,7 +421,7 @@ void AMoonTravelCharacter::PrimaryInteract()
 		return;
 	}
 
-	// 3. 与附近的永久设施交互
+	// 4. 与附近的永久设施交互
 	for (const TWeakObjectPtr<ARoadFacility>& WeakFac : Sub->GetFacilities())
 	{
 		if (ARoadFacility* Fac = WeakFac.Get())
@@ -378,21 +429,29 @@ void AMoonTravelCharacter::PrimaryInteract()
 			if (FVector::Dist2D(MyLoc, Fac->GetActorLocation()) <= 280.0f)
 			{
 				const FText Msg = Fac->InteractWithFacility(this);
-				if (!Msg.IsEmpty())
-				{
-					ShowNotice(Msg, 6.0f);
-				}
+				if (!Msg.IsEmpty()) ShowNotice(Msg, 6.0f);
 				return;
 			}
 		}
 	}
 
-	// 4. 靠近月球车则上车
+	// 5. 靠近月球车则上车
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
 		if (FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 380.0f)
 		{
 			ToggleEnterExitRover();
+			return;
+		}
+	}
+
+	// 6. 在家园穹顶内按 [E] 采收温室 / 开家园小茶会！
+	if (AHomeDomeBase* Dome = Sub->GetHomeDome())
+	{
+		if (FVector::Dist2D(MyLoc, Dome->GetActorLocation()) <= Dome->GetSafeRadius())
+		{
+			const FText TeaMsg = Dome->InteractHomeTeaParty(this);
+			if (!TeaMsg.IsEmpty()) ShowNotice(TeaMsg, 7.0f);
 			return;
 		}
 	}
@@ -402,40 +461,43 @@ void AMoonTravelCharacter::ToggleEnterExitRover()
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
-	if (!Rover)
-	{
-		return;
-	}
+	if (!Rover) return;
 
 	if (!bInRover)
 	{
+		if (ActiveCampTent)
+		{
+			ActiveCampTent->Destroy();
+			ActiveCampTent = nullptr;
+		}
 		bInRover = true;
 		Rover->bPlayerInside = true;
 		GetCharacterMovement()->StopMovementImmediately();
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		SetActorHiddenInGame(true);
 		SetActorLocation(Rover->GetActorLocation() + FVector(0.0f, 0.0f, 120.0f));
-		ShowNotice(FText::FromString(TEXT("已进入月球车！按 [Q] 开启巡航或 [A/D] 手动驾驶。")), 4.0f);
+		ShowNotice(FText::FromString(TEXT("已进入温暖的月球车！按 [Q] 巡航 / [C] 车厢微交互 / [Z] 沉浸挂机陪伴。")), 4.5f);
 	}
 	else
 	{
+		bAmbientCruiseMode = false;
 		bInRover = false;
 		Rover->bPlayerInside = false;
 		Rover->ManualThrottleInput = 0.0f;
 		SetActorLocation(Rover->GetExitLocation());
 		SetActorHiddenInGame(false);
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		ShowNotice(FText::FromString(TEXT("已下车！在晨昏线附近拾荒，或按 [F] 建造永久路侧设施。")), 4.0f);
+		ShowNotice(FText::FromString(TEXT("已下车！可在晨昏线附近拾荒，或按 [Tab]+[F] 建造 11 种永久路侧设施。")), 4.5f);
 	}
 }
 
 void AMoonTravelCharacter::CycleSelectedFacility()
 {
-	const uint8 NextIdx = (static_cast<uint8>(SelectedFacilityType) + 1) % 8;
+	const uint8 NextIdx = (static_cast<uint8>(SelectedFacilityType) + 1) % MoonTravelText::TotalFacilityCount;
 	SelectedFacilityType = static_cast<EFacilityType>(NextIdx);
 	const FFacilityRecipe R = MoonTravelText::GetFacilityRecipe(SelectedFacilityType);
-	ShowNotice(FText::FromString(FString::Printf(TEXT("切换建造蓝图：%s（合金x%d 遗物x%d 漂流物x%d）"),
-		*R.DisplayName.ToString(), R.AlloyCost, R.RelicCost, R.DriftCost)), 4.0f);
+	ShowNotice(FText::FromString(FString::Printf(TEXT("切换建造蓝图 (%d/11)：%s（合金x%d 遗物x%d 漂流物x%d）"),
+		NextIdx + 1, *R.DisplayName.ToString(), R.AlloyCost, R.RelicCost, R.DriftCost)), 4.5f);
 }
 
 void AMoonTravelCharacter::BuildSelectedFacility()
@@ -447,12 +509,8 @@ void AMoonTravelCharacter::BuildSelectedFacility()
 	}
 
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
-	{
-		return;
-	}
+	if (!Sub) return;
 
-	// 避开红线主干道正中央（给月球车留出通道）
 	FVector BuildLoc = GetActorLocation();
 	BuildLoc.Z = 0.0f;
 	if (FMath::Abs(BuildLoc.Y) < 220.0f)
@@ -468,27 +526,43 @@ void AMoonTravelCharacter::BuildSelectedFacility()
 		return;
 	}
 
+	FString SignNote;
+	if (SelectedFacilityType == EFacilityType::GraffitiSignpost)
+	{
+		const FString SegName = MoonTravelText::GetSegmentDisplayName(Sub->GetSegmentAtX(BuildLoc.X)).ToString();
+		SignNote = FString::Printf(TEXT("第%d圈·%s：用蜡笔画了一只长耳朵小月兔和一辆蓝房车~"), Sub->CurrentCycle, *SegName);
+	}
+
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	if (ARoadFacility* NewFacility = GetWorld()->SpawnActor<ARoadFacility>(ARoadFacility::StaticClass(), BuildLoc, FRotator::ZeroRotator, Params))
 	{
-		NewFacility->InitializeFacility(SelectedFacilityType, Sub->CurrentCycle);
-		ShowNotice(FText::FromString(FString::Printf(TEXT("成功在路侧建成永久设施【%s】！以后每一圈路过它都会在这里守候！"),
+		NewFacility->InitializeFacility(SelectedFacilityType, Sub->CurrentCycle, SignNote);
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+		{
+			Audio->PlayBuildChord();
+		}
+
+		ShowNotice(FText::FromString(FString::Printf(TEXT("成功在路侧建成永久设施【%s】！它已自动保存，以后每一圈路过都会在这里守候！"),
 			*Recipe.DisplayName.ToString())), 6.0f);
 
 		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 		{
 			Rabbit->NotifyCoopAction(FString::Printf(TEXT("建造%s"), *Recipe.DisplayName.ToString()));
 		}
+
+		Sub->SaveJourneyToDisk(this);
 	}
 }
 
 void AMoonTravelCharacter::TakePolaroidPhoto(bool bFromStand)
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
+	if (!Sub) return;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
 	{
-		return;
+		Audio->PlayShutterClick();
 	}
 
 	FPolaroidRecord Record;
@@ -509,7 +583,7 @@ void AMoonTravelCharacter::TakePolaroidPhoto(bool bFromStand)
 	}
 
 	PolaroidAlbum.Add(Record);
-	ShowNotice(FText::FromString(FString::Printf(TEXT("拍立得洗好啦（累计 %d 张）！背面写着：%s"),
+	ShowNotice(FText::FromString(FString::Printf(TEXT("咔嚓！拍立得洗好啦（按 [J] 查看手账相册，共 %d 张）：%s"),
 		PolaroidAlbum.Num(), *Record.RabbitHandwrittenNote.ToString())), 6.5f);
 }
 
@@ -517,10 +591,7 @@ void AMoonTravelCharacter::TryUpgradeHomeBase()
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	AHomeDomeBase* Dome = Sub ? Sub->GetHomeDome() : nullptr;
-	if (!Dome)
-	{
-		return;
-	}
+	if (!Dome) return;
 
 	const float DistHome = FVector::Dist2D(GetActorLocation(), Dome->GetActorLocation());
 	if (DistHome > Dome->GetSafeRadius() + 300.0f)
@@ -530,10 +601,7 @@ void AMoonTravelCharacter::TryUpgradeHomeBase()
 	}
 
 	const FText Result = Dome->TryUpgradeHome(this);
-	if (!Result.IsEmpty())
-	{
-		ShowNotice(Result, 6.5f);
-	}
+	if (!Result.IsEmpty()) ShowNotice(Result, 6.5f);
 }
 
 void AMoonTravelCharacter::CallRoverHorn()
@@ -551,16 +619,13 @@ void AMoonTravelCharacter::InteractWithRabbit(bool bFeedDango)
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	AMoonRabbitCompanion* Rabbit = Sub ? Sub->GetCompanion() : nullptr;
-	if (!Rabbit)
-	{
-		return;
-	}
+	if (!Rabbit) return;
 
 	if (bFeedDango)
 	{
 		if (Inventory.DangoCount <= 0)
 		{
-			ShowNotice(FText::FromString(TEXT("月见团子吃光啦！去路边建造【无人团子交换箱】或绕一圈去铃瑚的摊位补货吧~")), 5.0f);
+			ShowNotice(FText::FromString(TEXT("月见团子吃光啦！按 [V] 露营烤团子，或去铃瑚清兰的团子补给站补货吧~")), 5.5f);
 			return;
 		}
 		Inventory.DangoCount--;
@@ -602,6 +667,304 @@ void AMoonTravelCharacter::NextRoverTape()
 		{
 			const FText Tape = Rover->NextCassetteTape();
 			ShowNotice(FText::FromString(FString::Printf(TEXT("车载磁带切换：《%s》"), *Tape.ToString())), 4.5f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::OpenMenuMode(EMoonMenuMode NewMode)
+{
+	CurrentMenuMode = NewMode;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->bShowMouseCursor = (NewMode != EMoonMenuMode::None);
+		if (NewMode != EMoonMenuMode::None)
+		{
+			FInputModeGameAndUI Mode;
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			PC->SetInputMode(Mode);
+		}
+		else
+		{
+			FInputModeGameOnly Mode;
+			PC->SetInputMode(Mode);
+		}
+	}
+}
+
+void AMoonTravelCharacter::CloseMenuMode()
+{
+	OpenMenuMode(EMoonMenuMode::None);
+}
+
+void AMoonTravelCharacter::ToggleMenuMode(EMoonMenuMode TargetMode)
+{
+	if (CurrentMenuMode == TargetMode)
+	{
+		CloseMenuMode();
+	}
+	else
+	{
+		bAmbientCruiseMode = false;
+		OpenMenuMode(TargetMode);
+	}
+}
+
+void AMoonTravelCharacter::ToggleCampTent()
+{
+	if (CurrentMenuMode == EMoonMenuMode::CampTreehole)
+	{
+		CloseMenuMode();
+		if (ActiveCampTent)
+		{
+			ActiveCampTent->Destroy();
+			ActiveCampTent = nullptr;
+			ShowNotice(FText::FromString(TEXT("收好了恒温小帐篷和烤炉，继续沿着晨昏线出发吧~")), 4.0f);
+		}
+		return;
+	}
+
+	// 如果在车里，自动把车停稳并支起路边露营帐篷
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (ALunarRover* Rover = Sub->GetRover())
+		{
+			Rover->SetDriveMode(EVehicleDriveMode::Stopped);
+		}
+	}
+
+	if (bInRover)
+	{
+		ToggleEnterExitRover();
+	}
+
+	if (!ActiveCampTent)
+	{
+		FVector TentLoc = GetActorLocation() + FVector(120.0f, 120.0f, 0.0f);
+		TentLoc.Z = 0.0f;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ActiveCampTent = GetWorld()->SpawnActor<ACampTentActor>(ACampTentActor::StaticClass(), TentLoc, FRotator::ZeroRotator, Params);
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+		{
+			Audio->PlayBuildChord();
+		}
+	}
+
+	OpenMenuMode(EMoonMenuMode::CampTreehole);
+	ShowNotice(FText::FromString(TEXT("在晨昏线宜居带支起了恒温小帐篷与烤炉！烤串团子，和女儿聊聊今天的心情吧~")), 6.0f);
+}
+
+void AMoonTravelCharacter::CookCampfireDango()
+{
+	if (Inventory.MoonHerbCount >= 1)
+	{
+		Inventory.MoonHerbCount--;
+		Inventory.DangoCount += 3;
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPetChime();
+		ShowNotice(FText::FromString(TEXT("滋滋作响的香气飘出来啦！用月见草烤出 3 串热乎乎的发光月见团子！")), 5.5f);
+	}
+	else if (Inventory.BasicAlloy >= 1)
+	{
+		Inventory.BasicAlloy--;
+		Inventory.DangoCount += 2;
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPetChime();
+		ShowNotice(FText::FromString(TEXT("用应急罐头和热炉烤出了 2 串香喷喷的月面团子！")), 5.5f);
+	}
+	else
+	{
+		Inventory.DangoCount += 1;
+		ShowNotice(FText::FromString(TEXT("虽然材料不多，还是用珍藏的小茶点烤出了 1 串暖心团子！")), 5.5f);
+	}
+}
+
+void AMoonTravelCharacter::ShareMoodAtCamp(EPlayerMoodTag Mood)
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			const FText Reply = Rabbit->RespondToPlayerMood(Mood);
+			ShowNotice(Reply, 8.5f);
+		}
+		Sub->SaveJourneyToDisk(this);
+	}
+}
+
+void AMoonTravelCharacter::ReadBedtimeStoryAtCamp()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			const int32 MaxStory = FMath::Clamp(Sub->BambooStoriesUnlocked, 1, 5);
+			const FText Story = Rabbit->ListenToBedtimeStory(StoryCursor % MaxStory);
+			StoryCursor++;
+			ShowNotice(Story, 9.0f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::CabinTuckBlanket()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			ShowNotice(Rabbit->TuckBlanket(), 7.5f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::CabinDoodleWindow()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (ALunarRover* Rover = Sub->GetRover())
+		{
+			ShowNotice(Rover->DoodleOnFoggyWindow(), 7.0f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::CabinCycleRabbitAccessory()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			ShowNotice(Rabbit->EquipNextUnlockedAccessory(), 6.0f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::ShopBuyDangoPack()
+{
+	if (!Inventory.Spend(1, 0, 0))
+	{
+		ShowNotice(FText::FromString(TEXT("铃瑚：“哎呀，至少拿 1 份合金废料来换嘛，我也要给团子车补螺丝的~”")), 5.0f);
+		return;
+	}
+	Inventory.DangoCount += 4;
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPickupChime();
+	ShowNotice(FText::FromString(TEXT("铃瑚：“成交！拿好这 4 串刚出锅的特制桂花月见团子，趁热喂给你家小可爱吧！”")), 6.0f);
+}
+
+void AMoonTravelCharacter::ShopBuyAccessory(ERabbitAccessory Acc, int32 AlloyCost, int32 DriftCost)
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	AMoonRabbitCompanion* Rabbit = Sub ? Sub->GetCompanion() : nullptr;
+	if (!Rabbit) return;
+
+	if (Rabbit->UnlockedAccessories.Contains(Acc))
+	{
+		Rabbit->EquipAccessory(Acc);
+		ShowNotice(FText::FromString(FString::Printf(TEXT("已为小月兔换上【%s】！"), *MoonTravelText::GetAccessoryDisplayName(Acc).ToString())), 5.0f);
+		return;
+	}
+
+	if (!Inventory.Spend(AlloyCost, 0, DriftCost))
+	{
+		ShowNotice(FText::FromString(FString::Printf(TEXT("清兰：“这件东方小发饰需要 合金x%d、幻想乡漂流物x%d 才能换哦~”"), AlloyCost, DriftCost)), 5.0f);
+		return;
+	}
+
+	Rabbit->UnlockAccessory(Acc);
+	Rabbit->EquipAccessory(Acc);
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
+	const FString Name = MoonTravelText::GetAccessoryDisplayName(Acc).ToString();
+	ShowNotice(FText::FromString(FString::Printf(TEXT("清兰：“哇，小妹妹戴上【%s】简直萌化了！”（已在小月兔头顶实装！）"), *Name)), 6.5f);
+	if (Sub) Sub->SaveJourneyToDisk(this);
+}
+
+void AMoonTravelCharacter::ShopBuyRoverCharm(int32 CharmSlot)
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
+	if (!Rover) return;
+
+	bool* TargetFlag = nullptr;
+	const TCHAR* CharmName = TEXT("");
+	if (CharmSlot == 0) { TargetFlag = &Rover->bHasTeruTeruCharm;  CharmName = TEXT("灵梦的红白晴天娃娃车顶挂件"); }
+	else if (CharmSlot == 1) { TargetFlag = &Rover->bHasMiniBroomCharm; CharmName = TEXT("魔理沙的迷你扫帚车顶挂件"); }
+	else { TargetFlag = &Rover->bHasWindChimeCharm; CharmName = TEXT("雾之湖蓝晶风铃挂件"); }
+
+	if (*TargetFlag)
+	{
+		ShowNotice(FText::FromString(FString::Printf(TEXT("【%s】已经挂在月球车上迎风摇摆啦~"), CharmName)), 4.5f);
+		return;
+	}
+
+	if (!Inventory.Spend(2, 0, 1))
+	{
+		ShowNotice(FText::FromString(TEXT("铃瑚：“这款幻想乡限量车内挂件需要 合金x2、幻想乡漂流物x1 哦~”")), 5.0f);
+		return;
+	}
+
+	*TargetFlag = true;
+	Rover->RefreshCharmsAndThermalVisual();
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
+	ShowNotice(FText::FromString(FString::Printf(TEXT("已装上【%s】！你的月球车越来越有家的温度啦！"), CharmName)), 6.5f);
+	if (Sub) Sub->SaveJourneyToDisk(this);
+}
+
+void AMoonTravelCharacter::ToggleAmbientCruiseMode()
+{
+	CloseMenuMode();
+	bAmbientCruiseMode = !bAmbientCruiseMode;
+
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
+
+	if (bAmbientCruiseMode)
+	{
+		if (!bInRover && Rover)
+		{
+			ToggleEnterExitRover();
+		}
+		if (Rover)
+		{
+			Rover->SetDriveMode(EVehicleDriveMode::SlowFollow);
+		}
+		ShowNotice(FText::FromString(TEXT("进入【沉浸挂机巡航陪伴模式】— 放空听东方八音盒，随时按 [Z] 恢复完整界面")), 6.0f);
+	}
+	else
+	{
+		ShowNotice(FText::FromString(TEXT("已退出沉浸挂机模式，恢复完整 HUD。")), 3.5f);
+	}
+}
+
+void AMoonTravelCharacter::ToggleAudioMute()
+{
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		const bool bNowMuted = Audio->ToggleMute();
+		ShowNotice(FText::FromString(bNowMuted ? TEXT("东方八音盒与音效已静音（再按 [M] 开启）") : TEXT("东方八音盒与治愈音效已开启 ♪")), 3.5f);
+	}
+}
+
+void AMoonTravelCharacter::ManualSaveGame()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (Sub->SaveJourneyToDisk(this))
+		{
+			if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPickupChime();
+			ShowNotice(FText::FromString(TEXT("旅程已安全存档！小月兔的成长、全部路侧永久设施与情绪记忆均已记录。")), 5.5f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::ManualLoadGame()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (Sub->LoadJourneyFromDisk(this))
+		{
+			ShowNotice(FText::FromString(FString::Printf(TEXT("已读取本地存档！恢复至第 %d 圈。"), Sub->CurrentCycle)), 5.5f);
+		}
+		else
+		{
+			ShowNotice(FText::FromString(TEXT("还没有找到本地存档哦，先按 [F5] 保存一次吧~")), 4.5f);
 		}
 	}
 }

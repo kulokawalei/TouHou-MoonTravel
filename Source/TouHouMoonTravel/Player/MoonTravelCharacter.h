@@ -10,13 +10,16 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
-class ALunarRover;
+class ACampTentActor;
 
 /**
  * 玩家角色（月面晨昏线拾荒者 / 房车司机）
- * - 镜头始终以玩家为中心（俯斜横版卷轴视角，上车平滑拉远，下车拉近）
- * - 可自由上下车，在公路上下两侧（白线范围内）探索拾荒、建造永久设施
- * - 实时检测晨昏线温度，离开载具或灯塔太远会触发温和的低温/高温提示
+ * 完整支持：
+ * - 俯斜 2.5D 横版自由探索、上下车、拾荒、11 种路侧永久设施建造
+ * - 驻车露营支帐篷 + 烤团子 + 情绪树洞倾诉 + 讲月光竹简故事
+ * - 车厢微交互（盖毯子 / 换东方发饰 / 起雾车窗涂鸦）
+ * - 铃瑚 & 清兰玉兔团子补给站兑换商店
+ * - 一键“沉浸巡航挂机陪伴模式” & 本地存档/读档
  */
 UCLASS()
 class TOUHOUMOONTRAVEL_API AMoonTravelCharacter : public ACharacter
@@ -29,98 +32,145 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 
-	/** 玩家物资背包 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player|Inventory")
 	FMoonInventory Inventory;
 
-	/** 玩家当前是否在月球车内 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|State")
 	bool bInRover = false;
 
-	/** 当前所处位置的环境温度 (°C) */
+	/** 沉浸式桌面挂机巡航陪伴模式 [Z] */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|State")
+	bool bAmbientCruiseMode = false;
+
+	/** 当前打开的交互菜单模式（情绪树洞 / 环月手账 / 团子商店 / 车厢微交互） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|UI")
+	EMoonMenuMode CurrentMenuMode = EMoonMenuMode::None;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|Thermal")
 	float CurrentAmbientTempC = 22.0f;
 
-	/** 当前是否处于恒温保护圈内（家园/月球车/暖阳灯塔） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|Thermal")
 	bool bInThermalProtection = true;
 
-	/** 保护源名称 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|Thermal")
 	FString ThermalProtectionSource = TEXT("家园恒温穹顶");
 
-	/** 宇航服热舒适度 (0~100，离开宜居带缓慢下降，回保护圈迅速回满) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|Thermal")
 	float SuitComfortPercent = 100.0f;
 
-	/** 当前选中的待建路侧设施类型 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Player|Build")
 	EFacilityType SelectedFacilityType = EFacilityType::ThermalBeacon;
 
-	/** 旅途拍立得手账照片记录 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|Journal")
 	TArray<FPolaroidRecord> PolaroidAlbum;
 
-	/** 最近一条系统/拾荒/建造提示消息 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|UI")
 	FText LatestNoticeText;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|UI")
 	float NoticeTimer = 0.0f;
 
-	/** 当前最靠近的可交互提示文本（显示在屏幕正下方） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Player|UI")
 	FText ContextInteractPrompt;
 
-	/** 移动输入（屏幕方向：Right = +X 沿公路向右，Up = -Y 向地图上方） */
 	void ApplyPlanarMoveInput(float RightX, float UpNegY);
 
-	/** 上下文交互 [E]：按优先级依次检测 收养小月兔 -> 拾取附近废品 -> 设施交互 -> 上下月球车 */
+	// ---- 核心交互动作 ----
 	UFUNCTION(BlueprintCallable, Category = "Player|Action")
 	void PrimaryInteract();
 
-	/** 切换上下月球车 */
 	UFUNCTION(BlueprintCallable, Category = "Player|Action")
 	void ToggleEnterExitRover();
 
-	/** 切换待建造的永久路侧设施 [Tab] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Build")
 	void CycleSelectedFacility();
 
-	/** 在当前位置建造选中的路侧永久设施 [F] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Build")
 	void BuildSelectedFacility();
 
-	/** 拍一张拍立得照片 [P] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Journal")
 	void TakePolaroidPhoto(bool bFromStand = false);
 
-	/** 尝试在家园穹顶附近升级家园 [U] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Home")
 	void TryUpgradeHomeBase();
 
-	/** 呼唤键 [H]：触发月球车闪灯鸣笛与小月兔回应 */
 	UFUNCTION(BlueprintCallable, Category = "Player|Action")
 	void CallRoverHorn();
 
-	/** 抚摸/聊天 [T] 或喂食月见团子 [Y] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Companion")
 	void InteractWithRabbit(bool bFeedDango);
 
-	/** 切换小月兔下车伴行 / 车内看家 [G] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Companion")
 	void ToggleRabbitFollow();
 
-	/** 切换载具三档巡航 [Q] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
 	void CycleRoverDriveMode();
 
-	/** 切换东方车载磁带 [R] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
 	void NextRoverTape();
 
-	/** 弹出一条提示消息 */
-	void ShowNotice(const FText& Msg, float Duration = 5.0f);
+	// ---- 完整策划案进阶陪伴交互 ----
+	/** 打开/关闭模态面板（自动切换鼠标显示与输入模式） */
+	UFUNCTION(BlueprintCallable, Category = "Player|UI")
+	void OpenMenuMode(EMoonMenuMode NewMode);
+
+	UFUNCTION(BlueprintCallable, Category = "Player|UI")
+	void CloseMenuMode();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|UI")
+	void ToggleMenuMode(EMoonMenuMode TargetMode);
+
+	/** 驻车露营 [V]：支起实体恒温帐篷 + 打开情绪树洞面板 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Camp")
+	void ToggleCampTent();
+
+	/** 在露营炉火上烤制月见团子（零惩罚治愈小料理） */
+	UFUNCTION(BlueprintCallable, Category = "Player|Camp")
+	void CookCampfireDango();
+
+	/** 在情绪树洞倾诉玩家今日心情 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Camp")
+	void ShareMoodAtCamp(EPlayerMoodTag Mood);
+
+	/** 给小月兔讲一段月光竹简睡前故事 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Camp")
+	void ReadBedtimeStoryAtCamp();
+
+	/** 车厢微交互：帮小月兔盖毛毯 / 起雾车窗涂鸦 / 切换女儿头饰 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Cabin")
+	void CabinTuckBlanket();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|Cabin")
+	void CabinDoodleWindow();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|Cabin")
+	void CabinCycleRabbitAccessory();
+
+	/** 铃瑚 & 清兰玉兔团子补给站兑换接口 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Shop")
+	void ShopBuyDangoPack();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|Shop")
+	void ShopBuyAccessory(ERabbitAccessory Acc, int32 AlloyCost, int32 DriftCost);
+
+	UFUNCTION(BlueprintCallable, Category = "Player|Shop")
+	void ShopBuyRoverCharm(int32 CharmSlot);
+
+	/** 一键切换“沉浸挂机巡航陪伴模式” [Z] */
+	UFUNCTION(BlueprintCallable, Category = "Player|Ambient")
+	void ToggleAmbientCruiseMode();
+
+	/** 静音切换 [M] & 手动存档 [F5] / 读档 [F9] */
+	UFUNCTION(BlueprintCallable, Category = "Player|System")
+	void ToggleAudioMute();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|System")
+	void ManualSaveGame();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|System")
+	void ManualLoadGame();
+
+	void ShowNotice(const FText& Msg, float Duration = 5.5f);
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
@@ -137,6 +187,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> BackpackMesh;
+
+	UPROPERTY()
+	TObjectPtr<ACampTentActor> ActiveCampTent;
+
+	int32 StoryCursor = 0;
 
 	void UpdateThermalState(float DeltaTime);
 	void UpdateContextPrompt();

@@ -23,10 +23,7 @@ void AMoonTravelPlayerController::PlayerTick(float DeltaTime)
 	Super::PlayerTick(DeltaTime);
 
 	AMoonTravelCharacter* MoonChar = Cast<AMoonTravelCharacter>(GetPawn());
-	if (!MoonChar)
-	{
-		return;
-	}
+	if (!MoonChar) return;
 
 	float RightX = 0.0f;
 	float UpNegY = 0.0f;
@@ -41,11 +38,7 @@ void AMoonTravelPlayerController::PlayerTick(float DeltaTime)
 void AMoonTravelPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
-
-	if (!InputComponent)
-	{
-		return;
-	}
+	if (!InputComponent) return;
 
 	InputComponent->BindKey(EKeys::E, IE_Pressed, this, &AMoonTravelPlayerController::OnInteractPressed);
 	InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &AMoonTravelPlayerController::OnCycleDriveModePressed);
@@ -58,59 +51,46 @@ void AMoonTravelPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AMoonTravelPlayerController::OnNextTapePressed);
 	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AMoonTravelPlayerController::OnPhotoPressed);
 	InputComponent->BindKey(EKeys::U, IE_Pressed, this, &AMoonTravelPlayerController::OnUpgradeHomePressed);
+
+	InputComponent->BindKey(EKeys::C, IE_Pressed, this, &AMoonTravelPlayerController::OnCabinMenuPressed);
+	InputComponent->BindKey(EKeys::V, IE_Pressed, this, &AMoonTravelPlayerController::OnCampTentPressed);
+	InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AMoonTravelPlayerController::OnJournalMenuPressed);
+	InputComponent->BindKey(EKeys::Z, IE_Pressed, this, &AMoonTravelPlayerController::OnAmbientCruisePressed);
+	InputComponent->BindKey(EKeys::M, IE_Pressed, this, &AMoonTravelPlayerController::OnMuteAudioPressed);
+	InputComponent->BindKey(EKeys::F5, IE_Pressed, this, &AMoonTravelPlayerController::OnQuickSavePressed);
+	InputComponent->BindKey(EKeys::F9, IE_Pressed, this, &AMoonTravelPlayerController::OnQuickLoadPressed);
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AMoonTravelPlayerController::OnCloseMenuPressed);
 }
 
-void AMoonTravelPlayerController::OnInteractPressed()
+void AMoonTravelPlayerController::OnInteractPressed()         { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->PrimaryInteract(); }
+void AMoonTravelPlayerController::OnCycleDriveModePressed()   { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CycleRoverDriveMode(); }
+void AMoonTravelPlayerController::OnHornPressed()             { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CallRoverHorn(); }
+void AMoonTravelPlayerController::OnPetRabbitPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->InteractWithRabbit(false); }
+void AMoonTravelPlayerController::OnFeedDangoPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->InteractWithRabbit(true); }
+void AMoonTravelPlayerController::OnToggleRabbitFollowPressed(){ if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleRabbitFollow(); }
+void AMoonTravelPlayerController::OnCycleFacilityPressed()    { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CycleSelectedFacility(); }
+void AMoonTravelPlayerController::OnBuildFacilityPressed()    { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->BuildSelectedFacility(); }
+void AMoonTravelPlayerController::OnNextTapePressed()         { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->NextRoverTape(); }
+void AMoonTravelPlayerController::OnPhotoPressed()            { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->TakePolaroidPhoto(false); }
+void AMoonTravelPlayerController::OnUpgradeHomePressed()      { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->TryUpgradeHomeBase(); }
+void AMoonTravelPlayerController::OnCabinMenuPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleMenuMode(EMoonMenuMode::CabinInteract); }
+void AMoonTravelPlayerController::OnCampTentPressed()         { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleCampTent(); }
+void AMoonTravelPlayerController::OnJournalMenuPressed()      { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleMenuMode(EMoonMenuMode::JournalAlbum); }
+void AMoonTravelPlayerController::OnAmbientCruisePressed()    { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleAmbientCruiseMode(); }
+void AMoonTravelPlayerController::OnMuteAudioPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleAudioMute(); }
+void AMoonTravelPlayerController::OnQuickSavePressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ManualSaveGame(); }
+void AMoonTravelPlayerController::OnQuickLoadPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ManualLoadGame(); }
+void AMoonTravelPlayerController::OnCloseMenuPressed()
 {
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->PrimaryInteract();
-}
-
-void AMoonTravelPlayerController::OnCycleDriveModePressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CycleRoverDriveMode();
-}
-
-void AMoonTravelPlayerController::OnHornPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CallRoverHorn();
-}
-
-void AMoonTravelPlayerController::OnPetRabbitPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->InteractWithRabbit(false);
-}
-
-void AMoonTravelPlayerController::OnFeedDangoPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->InteractWithRabbit(true);
-}
-
-void AMoonTravelPlayerController::OnToggleRabbitFollowPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleRabbitFollow();
-}
-
-void AMoonTravelPlayerController::OnCycleFacilityPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->CycleSelectedFacility();
-}
-
-void AMoonTravelPlayerController::OnBuildFacilityPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->BuildSelectedFacility();
-}
-
-void AMoonTravelPlayerController::OnNextTapePressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->NextRoverTape();
-}
-
-void AMoonTravelPlayerController::OnPhotoPressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->TakePolaroidPhoto(false);
-}
-
-void AMoonTravelPlayerController::OnUpgradeHomePressed()
-{
-	if (AMoonTravelCharacter* C = Cast<AMoonTravelCharacter>(GetPawn())) C->TryUpgradeHomeBase();
+	if (auto* C = Cast<AMoonTravelCharacter>(GetPawn()))
+	{
+		if (C->CurrentMenuMode != EMoonMenuMode::None)
+		{
+			C->CloseMenuMode();
+		}
+		else if (C->bAmbientCruiseMode)
+		{
+			C->ToggleAmbientCruiseMode();
+		}
+	}
 }

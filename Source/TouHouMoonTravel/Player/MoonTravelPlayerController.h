@@ -8,8 +8,7 @@
 
 /**
  * 月面公路旅行玩家控制器：
- * 开箱即用绑定全套键位（无需额外 .uasset 输入映射即可立刻在 UE 编辑器中游玩），
- * 后续可随时扩展为 EnhancedInput DataAsset。
+ * 绑定完整策划案所有快捷交互键位与面板呼出，开箱即玩零外部资产依赖。
  */
 UCLASS()
 class TOUHOUMOONTRAVEL_API AMoonTravelPlayerController : public APlayerController
@@ -35,4 +34,12 @@ protected:
 	void OnNextTapePressed();
 	void OnPhotoPressed();
 	void OnUpgradeHomePressed();
+	void OnCabinMenuPressed();
+	void OnCampTentPressed();
+	void OnJournalMenuPressed();
+	void OnAmbientCruisePressed();
+	void OnMuteAudioPressed();
+	void OnQuickSavePressed();
+	void OnQuickLoadPressed();
+	void OnCloseMenuPressed();
 };

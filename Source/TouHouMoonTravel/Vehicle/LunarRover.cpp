@@ -2,13 +2,13 @@
 
 #include "Vehicle/LunarRover.h"
 #include "Systems/TerminatorSubsystem.h"
+#include "Systems/MoonAudioManager.h"
 #include "Companion/MoonRabbitCompanion.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
-#include "TouHouMoonTravel.h"
 
 ALunarRover::ALunarRover()
 {
@@ -19,9 +19,9 @@ ALunarRover::ALunarRover()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
-	// 底盘：复古月面轻型房车
 	ChassisMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChassisMesh"));
 	ChassisMesh->SetupAttachment(RootScene);
 	ChassisMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 65.0f));
@@ -29,7 +29,6 @@ ALunarRover::ALunarRover()
 	if (CubeFinder.Succeeded()) ChassisMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) ChassisMesh->SetMaterial(0, MatFinder.Object);
 
-	// 车厢（温暖奶油白露营车顶）
 	CabinMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinMesh"));
 	CabinMesh->SetupAttachment(RootScene);
 	CabinMesh->SetRelativeLocation(FVector(-15.0f, 0.0f, 138.0f));
@@ -37,7 +36,6 @@ ALunarRover::ALunarRover()
 	if (CubeFinder.Succeeded()) CabinMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) CabinMesh->SetMaterial(0, MatFinder.Object);
 
-	// 车尾“阴阳玉”造型备胎罩
 	YinYangSpareTireMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("YinYangSpareTireMesh"));
 	YinYangSpareTireMesh->SetupAttachment(RootScene);
 	YinYangSpareTireMesh->SetRelativeLocation(FVector(-172.0f, 0.0f, 110.0f));
@@ -46,7 +44,32 @@ ALunarRover::ALunarRover()
 	if (CylFinder.Succeeded()) YinYangSpareTireMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) YinYangSpareTireMesh->SetMaterial(0, MatFinder.Object);
 
-	// 四只月面大轮胎
+	// 车顶/车窗 3 种可解锁东方挂件装饰
+	TeruTeruCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeruTeruCharmMesh"));
+	TeruTeruCharmMesh->SetupAttachment(RootScene);
+	TeruTeruCharmMesh->SetRelativeLocation(FVector(120.0f, 65.0f, 200.0f));
+	TeruTeruCharmMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 0.48f));
+	TeruTeruCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (SphereFinder.Succeeded()) TeruTeruCharmMesh->SetStaticMesh(SphereFinder.Object);
+	if (MatFinder.Succeeded()) TeruTeruCharmMesh->SetMaterial(0, MatFinder.Object);
+
+	MiniBroomCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MiniBroomCharmMesh"));
+	MiniBroomCharmMesh->SetupAttachment(RootScene);
+	MiniBroomCharmMesh->SetRelativeLocation(FVector(-35.0f, -65.0f, 205.0f));
+	MiniBroomCharmMesh->SetRelativeRotation(FRotator(0.0f, 20.0f, 90.0f));
+	MiniBroomCharmMesh->SetRelativeScale3D(FVector(0.18f, 0.18f, 1.35f));
+	MiniBroomCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (CylFinder.Succeeded()) MiniBroomCharmMesh->SetStaticMesh(CylFinder.Object);
+	if (MatFinder.Succeeded()) MiniBroomCharmMesh->SetMaterial(0, MatFinder.Object);
+
+	WindChimeCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WindChimeCharmMesh"));
+	WindChimeCharmMesh->SetupAttachment(RootScene);
+	WindChimeCharmMesh->SetRelativeLocation(FVector(120.0f, -65.0f, 200.0f));
+	WindChimeCharmMesh->SetRelativeScale3D(FVector(0.28f, 0.28f, 0.42f));
+	WindChimeCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (CylFinder.Succeeded()) WindChimeCharmMesh->SetStaticMesh(CylFinder.Object);
+	if (MatFinder.Succeeded()) WindChimeCharmMesh->SetMaterial(0, MatFinder.Object);
+
 	const FVector WheelOffsets[4] = {
 		FVector(105.0f,  95.0f, 36.0f),
 		FVector(105.0f, -95.0f, 36.0f),
@@ -65,7 +88,6 @@ ALunarRover::ALunarRover()
 		WheelMeshes.Add(Wheel);
 	}
 
-	// 地面恒温保护区可视化薄圆环
 	ThermalRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThermalRingMesh"));
 	ThermalRingMesh->SetupAttachment(RootScene);
 	ThermalRingMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 2.0f));
@@ -73,7 +95,6 @@ ALunarRover::ALunarRover()
 	if (CylFinder.Succeeded()) ThermalRingMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) ThermalRingMesh->SetMaterial(0, MatFinder.Object);
 
-	// 车内温暖灯光（远望如移动的小家）
 	WarmCabinLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WarmCabinLight"));
 	WarmCabinLight->SetupAttachment(RootScene);
 	WarmCabinLight->SetRelativeLocation(FVector(0.0f, 0.0f, 220.0f));
@@ -81,7 +102,6 @@ ALunarRover::ALunarRover()
 	WarmCabinLight->SetIntensity(14000.0f);
 	WarmCabinLight->SetAttenuationRadius(1100.0f);
 
-	// 车头灯
 	HeadlightGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("HeadlightGlow"));
 	HeadlightGlow->SetupAttachment(RootScene);
 	HeadlightGlow->SetRelativeLocation(FVector(230.0f, 0.0f, 95.0f));
@@ -89,13 +109,16 @@ ALunarRover::ALunarRover()
 	HeadlightGlow->SetIntensity(12000.0f);
 	HeadlightGlow->SetAttenuationRadius(1200.0f);
 
-	// 预设东方风格公路改编磁带歌单
+	// 8 盘完整东方改编磁带（前 5 盘初始自带，后 3 盘通过秘封俱乐部与旅途解锁）
 	TapePlaylist = {
 		FText::FromString(TEXT("竹取飞翔 ~ Lunar Terminus (Lo-fi 公路版)")),
 		FText::FromString(TEXT("狂气之瞳 ~ Invisible Full Moon (深夜爵士)")),
 		FText::FromString(TEXT("故乡之星倒映之海 (木吉他与月风)")),
-		FText::FromString(TEXT("天空的格林尼治 ~ 秘封观测站磁带")),
-		FText::FromString(TEXT("千年幻想乡 ~ 归途的八音盒"))
+		FText::FromString(TEXT("千年幻想乡 ~ 归途的八音盒")),
+		FText::FromString(TEXT("九月的南瓜 ~ 玉兔团子屋轻摇摆")),
+		FText::FromString(TEXT("【隐藏】天空的格林尼治 ~ 秘封观测站磁带")),
+		FText::FromString(TEXT("【隐藏】向月亮的另一侧 ~ 莲子与梅莉的咖啡馆")),
+		FText::FromString(TEXT("【隐藏】纯洁的月兔之梦 ~ 晨昏线终章钢琴曲"))
 	};
 }
 
@@ -103,18 +126,29 @@ void ALunarRover::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 赋予白模温暖复古配色
 	if (UMaterialInstanceDynamic* MID = ChassisMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.24f, 0.44f, 0.62f, 1.0f)); // 静海复古蓝
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.24f, 0.44f, 0.62f, 1.0f));
 	}
 	if (UMaterialInstanceDynamic* MID = CabinMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.93f, 0.85f, 1.0f)); // 奶油暖白
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.93f, 0.85f, 1.0f));
 	}
 	if (UMaterialInstanceDynamic* MID = YinYangSpareTireMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.88f, 0.16f, 0.18f, 1.0f)); // 博丽朱红备胎
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.88f, 0.16f, 0.18f, 1.0f));
+	}
+	if (UMaterialInstanceDynamic* MID = TeruTeruCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.28f, 0.28f, 1.0f));
+	}
+	if (UMaterialInstanceDynamic* MID = MiniBroomCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.78f, 0.25f, 1.0f));
+	}
+	if (UMaterialInstanceDynamic* MID = WindChimeCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
+	{
+		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.42f, 0.85f, 1.0f, 1.0f));
 	}
 	for (UStaticMeshComponent* Wheel : WheelMeshes)
 	{
@@ -131,8 +165,7 @@ void ALunarRover::BeginPlay()
 		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.65f, 0.25f, 1.0f));
 	}
 
-	const float RingScale = ThermalFieldRadius / 50.0f;
-	ThermalRingMesh->SetRelativeScale3D(FVector(RingScale, RingScale, 0.015f));
+	RefreshCharmsAndThermalVisual();
 
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
 	{
@@ -150,7 +183,6 @@ void ALunarRover::Tick(float DeltaTime)
 		return;
 	}
 
-	// 计算目标巡航速度
 	float TargetSpeed = 0.0f;
 	switch (DriveMode)
 	{
@@ -159,7 +191,6 @@ void ALunarRover::Tick(float DeltaTime)
 	case EVehicleDriveMode::Cruise:     TargetSpeed = CruiseSpeed; break;
 	}
 
-	// 玩家在车内时可以用 A/D 手动加速或微调倒退
 	if (bPlayerInside && FMath::Abs(ManualThrottleInput) > 0.05f)
 	{
 		TargetSpeed = ManualThrottleInput > 0.0f
@@ -167,7 +198,6 @@ void ALunarRover::Tick(float DeltaTime)
 			: CruiseSpeed * 0.65f * ManualThrottleInput;
 	}
 
-	// 电量极低时转为应急龟速（不彻底卡死玩家，保持治愈基调）
 	if (BatteryPercent <= 1.0f && FMath::Abs(TargetSpeed) > SlowFollowSpeed * 0.6f)
 	{
 		TargetSpeed = FMath::Sign(TargetSpeed) * SlowFollowSpeed * 0.6f;
@@ -175,13 +205,11 @@ void ALunarRover::Tick(float DeltaTime)
 
 	CurrentSpeed = FMath::FInterpTo(CurrentSpeed, TargetSpeed, DeltaTime, 4.0f);
 
-	// 严格沿概念图红线 (Y = 0) 推进
 	FVector Loc = GetActorLocation();
 	Loc.X += CurrentSpeed * DeltaTime;
 	Loc.Y = 0.0f;
 	Loc.Z = 0.0f;
 
-	// 电量缓慢消耗；在起点家园附近自动缓慢回充
 	if (FMath::Abs(CurrentSpeed) > 10.0f)
 	{
 		BatteryPercent = FMath::Clamp(BatteryPercent - BatteryDrainPerSec * DeltaTime, 0.0f, MaxBatteryPercent);
@@ -191,7 +219,6 @@ void ALunarRover::Tick(float DeltaTime)
 		BatteryPercent = FMath::Clamp(BatteryPercent + 15.0f * DeltaTime, 0.0f, MaxBatteryPercent);
 	}
 
-	// 环月闭环：驶过终点 LoopLength 时回到 X = 0 家园穹顶，触发新的一圈！
 	if (Loc.X >= Sub->LoopLength)
 	{
 		Loc.X -= Sub->LoopLength;
@@ -212,7 +239,6 @@ void ALunarRover::Tick(float DeltaTime)
 		Sub->UpdateTerminatorCenter(Loc.X);
 	}
 
-	// 玩家在车内安静巡航时，累计小月兔的“沉静守候”情感陪伴分
 	if (bPlayerInside && CurrentSpeed > 40.0f)
 	{
 		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
@@ -226,7 +252,6 @@ void ALunarRover::Tick(float DeltaTime)
 
 void ALunarRover::UpdateVisuals(float DeltaTime)
 {
-	// 车轮滚动动画
 	const float WheelSpinDeg = (CurrentSpeed / 36.0f) * (180.0f / PI) * DeltaTime;
 	for (UStaticMeshComponent* Wheel : WheelMeshes)
 	{
@@ -236,7 +261,6 @@ void ALunarRover::UpdateVisuals(float DeltaTime)
 		}
 	}
 
-	// 喇叭车灯闪烁反馈
 	if (HornFlashTimer > 0.0f)
 	{
 		HornFlashTimer -= DeltaTime;
@@ -249,6 +273,16 @@ void ALunarRover::UpdateVisuals(float DeltaTime)
 		HeadlightGlow->SetIntensity(12000.0f);
 		WarmCabinLight->SetIntensity(14000.0f);
 	}
+}
+
+void ALunarRover::RefreshCharmsAndThermalVisual()
+{
+	TeruTeruCharmMesh->SetVisibility(bHasTeruTeruCharm);
+	MiniBroomCharmMesh->SetVisibility(bHasMiniBroomCharm);
+	WindChimeCharmMesh->SetVisibility(bHasWindChimeCharm);
+
+	const float RingScale = ThermalFieldRadius / 50.0f;
+	ThermalRingMesh->SetRelativeScale3D(FVector(RingScale, RingScale, 0.015f));
 }
 
 void ALunarRover::SetDriveMode(EVehicleDriveMode NewMode)
@@ -272,12 +306,14 @@ void ALunarRover::CycleDriveMode()
 
 FText ALunarRover::NextCassetteTape()
 {
-	if (TapePlaylist.Num() == 0)
-	{
-		return FText::FromString(TEXT("静谧月风白噪音"));
-	}
-	CurrentTapeIndex = (CurrentTapeIndex + 1) % TapePlaylist.Num();
+	const int32 AvailableCount = FMath::Clamp(UnlockedTapeCount, 1, TapePlaylist.Num());
+	CurrentTapeIndex = (CurrentTapeIndex + 1) % AvailableCount;
 	const FText Title = TapePlaylist[CurrentTapeIndex];
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->SetTapeMelodyIndex(CurrentTapeIndex);
+	}
 
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
 	{
@@ -285,11 +321,26 @@ FText ALunarRover::NextCassetteTape()
 		{
 			if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 			{
-				Rabbit->SayBubble(FText::FromString(FString::Printf(TEXT("哇，是《%s》！听起来像风吹过地球的声音呢~"), *Title.ToString())), 5.5f);
+				Rabbit->SayBubble(FText::FromString(FString::Printf(TEXT("♪ 换上《%s》啦！我也跟着轻轻打节拍~"), *Title.ToString())), 5.5f);
 			}
 		}
 	}
 	return Title;
+}
+
+FText ALunarRover::UnlockNextHiddenTape()
+{
+	if (UnlockedTapeCount < TapePlaylist.Num())
+	{
+		UnlockedTapeCount++;
+		CurrentTapeIndex = UnlockedTapeCount - 1;
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+		{
+			Audio->SetTapeMelodyIndex(CurrentTapeIndex);
+		}
+		return TapePlaylist[CurrentTapeIndex];
+	}
+	return FText::GetEmpty();
 }
 
 FText ALunarRover::GetCurrentTapeTitle() const
@@ -304,6 +355,12 @@ FText ALunarRover::GetCurrentTapeTitle() const
 void ALunarRover::TriggerHornCall()
 {
 	HornFlashTimer = 1.6f;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayWarmHorn();
+	}
+
 	FText Reply = FText::FromString(TEXT("嘟——！（暖黄色车灯闪烁了两下，照亮了归车的小路）"));
 
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
@@ -320,6 +377,46 @@ void ALunarRover::TriggerHornCall()
 	OnHornHonked.Broadcast(Reply);
 }
 
+FText ALunarRover::DoodleOnFoggyWindow()
+{
+	static const TCHAR* Doodles[4] = {
+		TEXT("一只圆滚滚的毛玉"),
+		TEXT("博丽阴阳玉"),
+		TEXT("像团子一样的蓝地球"),
+		TEXT("两只长长的兔子耳朵")
+	};
+	static const TCHAR* Replies[4] = {
+		TEXT("噗哈哈！你在起雾的车窗上画的这只毛玉圆得好像团子呀！"),
+		TEXT("哇，这个红白圆圈纹样，是漂流物御札上见过的阴阳玉吗？画得真工整~"),
+		TEXT("嘻嘻，你把地球画得跟我小时候蜡笔画一样圆！看，我在旁边也补了一颗小星星！"),
+		TEXT("是在画我吗？兔耳朵画得这么长，那我也把你的宇航头盔画在旁边，这样就永远在一起啦！")
+	};
+
+	const int32 Idx = DoodleCounter % 4;
+	DoodleCounter++;
+	LatestWindowDoodle = FText::FromString(Doodles[Idx]);
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
+
+	FText Reply = FText::FromString(Replies[Idx]);
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+			{
+				Rabbit->AffectionPoints += 5;
+				Rabbit->TalkCareScore += 1.2f;
+				Rabbit->SayBubble(Reply, 7.0f);
+			}
+		}
+	}
+	return Reply;
+}
+
 void ALunarRover::RechargeBattery(float Amount)
 {
 	BatteryPercent = FMath::Clamp(BatteryPercent + Amount, 0.0f, MaxBatteryPercent);
@@ -328,8 +425,7 @@ void ALunarRover::RechargeBattery(float Amount)
 void ALunarRover::UpgradeThermalField(float BonusRadius)
 {
 	ThermalFieldRadius += BonusRadius;
-	const float RingScale = ThermalFieldRadius / 50.0f;
-	ThermalRingMesh->SetRelativeScale3D(FVector(RingScale, RingScale, 0.015f));
+	RefreshCharmsAndThermalVisual();
 }
 
 FVector ALunarRover::GetExitLocation() const

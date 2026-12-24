@@ -2,6 +2,7 @@
 
 #include "World/HomeDomeBase.h"
 #include "Systems/TerminatorSubsystem.h"
+#include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
 #include "Companion/MoonRabbitCompanion.h"
 #include "Player/MoonTravelCharacter.h"
@@ -62,22 +63,10 @@ void AHomeDomeBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (UMaterialInstanceDynamic* M1 = MainDomeMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.88f, 0.72f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* M2 = RabbitBedroomMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.76f, 0.86f, 1.0f)); // 温馨樱粉女儿卧室
-	}
-	if (UMaterialInstanceDynamic* M3 = GreenhouseMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.45f, 0.92f, 0.58f, 1.0f)); // 发光月见草温室
-	}
-	if (UMaterialInstanceDynamic* M4 = TeaRoomMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.86f, 0.68f, 0.42f, 1.0f)); // 暖木观景茶室
-	}
+	if (auto* M1 = MainDomeMesh->CreateAndSetMaterialInstanceDynamic(0))      M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.88f, 0.72f, 1.0f));
+	if (auto* M2 = RabbitBedroomMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.76f, 0.86f, 1.0f));
+	if (auto* M3 = GreenhouseMesh->CreateAndSetMaterialInstanceDynamic(0))    M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.45f, 0.92f, 0.58f, 1.0f));
+	if (auto* M4 = TeaRoomMesh->CreateAndSetMaterialInstanceDynamic(0))       M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.86f, 0.68f, 0.42f, 1.0f));
 
 	RefreshHomeModules();
 
@@ -101,22 +90,20 @@ FText AHomeDomeBase::GetCurrentHomeTitle() const
 
 FText AHomeDomeBase::GetNextUpgradePrompt() const
 {
+	const FString ExtraTea = (HomeLevel >= 3 && bGreenhouseHarvestReady) ? TEXT("  |  [E] 采收温室月见草 & 开家园茶会") : TEXT("  |  [E] 开家园小茶会");
 	switch (HomeLevel)
 	{
-	case 0: return FText::FromString(TEXT("[U] 建设 Lv.1 扩展恒温核心（消耗：合金x3 | 效果：扩大月球车恒温罩）"));
-	case 1: return FText::FromString(TEXT("[U] 建设 Lv.2 女儿温馨卧室（消耗：合金x3 遗物x1 漂流物x1）"));
-	case 2: return FText::FromString(TEXT("[U] 建设 Lv.3 月见草发光温室（消耗：合金x4 遗物x2）"));
-	case 3: return FText::FromString(TEXT("[U] 建设 Lv.4 地球观景茶室（消耗：合金x5 遗物x2 漂流物x2）"));
-	default: return FText::FromString(TEXT("家园已全部建设完成！随时可以和女儿在茶室看地球~"));
+	case 0: return FText::FromString(TEXT("[U] 建设 Lv.1 扩展恒温核心（消耗：合金x3 | 扩大月球车恒温罩）") + ExtraTea);
+	case 1: return FText::FromString(TEXT("[U] 建设 Lv.2 女儿温馨卧室（消耗：合金x3 遗物x1 漂流物x1）") + ExtraTea);
+	case 2: return FText::FromString(TEXT("[U] 建设 Lv.3 月见草发光温室（消耗：合金x4 遗物x2）") + ExtraTea);
+	case 3: return FText::FromString(TEXT("[U] 建设 Lv.4 地球观景茶室（消耗：合金x5 遗物x2 漂流物x2）") + ExtraTea);
+	default: return FText::FromString(TEXT("家园已满级！") + ExtraTea);
 	}
 }
 
 FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 {
-	if (!Player)
-	{
-		return FText::GetEmpty();
-	}
+	if (!Player) return FText::GetEmpty();
 
 	int32 CostAlloy = 0, CostRelic = 0, CostDrift = 0;
 	switch (HomeLevel)
@@ -138,6 +125,11 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 	SafeRadius += 250.0f;
 	RefreshHomeModules();
 
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayBuildChord();
+	}
+
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	AMoonRabbitCompanion* Rabbit = Sub ? Sub->GetCompanion() : nullptr;
 
@@ -153,12 +145,14 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 		{
 			Rabbit->AffectionPoints += 25;
-			Rabbit->SayBubble(FText::FromString(TEXT("这是…给我的房间吗？！还有软绵绵的小床！谢谢你…这是我最喜欢的家！")), 8.5f);
+			Rabbit->SayBubble(FText::FromString(TEXT("这是…给我的房间吗？！还有软绵绵的小床和星图！谢谢你…这是我最喜欢的家！")), 8.5f);
 		}
 		break;
 	case 3:
+		bGreenhouseHarvestReady = true;
 		Player->Inventory.DangoCount += 5;
-		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.3！发光月见草温室落成，收获了 5 份新鲜月见团子！"));
+		Player->Inventory.MoonHerbCount += 4;
+		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.3！发光月见草温室落成，收获月见团子 x5 与发光月见草 x4！"));
 		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 		{
 			Rabbit->AffectionPoints += 20;
@@ -166,7 +160,14 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 		}
 		break;
 	case 4:
-		ResultMsg = FText::FromString(TEXT("家园满级 Lv.4！正对蓝色地球的观景茶室落成了，欢迎常回家喝茶！"));
+		ResultMsg = FText::FromString(TEXT("家园满级 Lv.4！正对蓝色地球的观景茶室落成了，铃瑚和清兰也说以后会常来串门喝茶！"));
+		if (Sub)
+		{
+			Sub->AddJournalEntry(
+				FText::FromString(TEXT("满级家园 · 地球观景茶室落成")),
+				FText::FromString(TEXT("从漏风的小月面避难所，到有女儿卧室、发光温室和地球观景茶室的家。今晚茶香四溢，地球在窗外蔚蓝得像梦一样。"))
+			);
+		}
 		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 		{
 			Rabbit->AffectionPoints += 30;
@@ -175,7 +176,77 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 		break;
 	}
 
+	if (Sub)
+	{
+		Sub->SaveJourneyToDisk(Player);
+	}
 	return ResultMsg;
+}
+
+FText AHomeDomeBase::InteractHomeTeaParty(AMoonTravelCharacter* Player)
+{
+	if (!Player) return FText::GetEmpty();
+
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	AMoonRabbitCompanion* Rabbit = Sub ? Sub->GetCompanion() : nullptr;
+
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
+	{
+		Audio->PlayPetChime();
+	}
+
+	if (HomeLevel >= 3 && bGreenhouseHarvestReady)
+	{
+		bGreenhouseHarvestReady = false;
+		Player->Inventory.MoonHerbCount += 3;
+		Player->Inventory.DangoCount += 2;
+		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+		{
+			Rabbit->AffectionPoints += 10;
+			Rabbit->SayBubble(FText::FromString(TEXT("温室里的发光月见草又开花啦！我用它们泡了一壶热腾腾的月光花茶，快坐下来尝尝~")), 7.5f);
+		}
+		return FText::FromString(TEXT("在家园温室采收了月见草 x3、烤出月见团子 x2，并和女儿举办了温馨的家园茶会！"));
+	}
+
+	if (HomeLevel >= 4)
+	{
+		if (Sub)
+		{
+			Sub->BroadcastRadioMessage(
+				FText::FromString(TEXT("【家园茶会访客 · 铃瑚 & 清兰】")),
+				FText::FromString(TEXT("打扰啦！我们带了双份红豆团子来你们的新观景茶室串门！对着蓝色地球开茶会，连月之都的贵族都要羡慕死啦~"))
+			);
+		}
+		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+		{
+			Rabbit->AffectionPoints += 8;
+			Rabbit->SayBubble(FText::FromString(TEXT("家里越来越热闹啦，大家围着茶桌笑成一团的感觉真好呀~")), 7.0f);
+		}
+		return FText::FromString(TEXT("在地球观景茶室举办了满级家园小茶会！铃瑚与清兰也提着团子盒来串门了！"));
+	}
+
+	if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+	{
+		Rabbit->AffectionPoints += 5;
+		Rabbit->SayBubble(FText::FromString(TEXT("回到温暖的穹顶里泡杯热茶，比外面舒服多啦~ 等物资够了记得按 [U] 扩建我们的家哦！")), 6.5f);
+	}
+	return FText::FromString(TEXT("在家园穹顶里泡了杯热茶小憩片刻，宇航服热舒适度与月球车电量全满！"));
+}
+
+void AHomeDomeBase::OnNewCycleHomeRefresh(int32 NewCycleNumber)
+{
+	if (HomeLevel >= 3)
+	{
+		bGreenhouseHarvestReady = true;
+	}
+}
+
+void AHomeDomeBase::ApplyLoadedHomeLevel(int32 LoadedLevel)
+{
+	HomeLevel = FMath::Clamp(LoadedLevel, 0, 4);
+	SafeRadius = 1150.0f + HomeLevel * 250.0f;
+	bGreenhouseHarvestReady = (HomeLevel >= 3);
+	RefreshHomeModules();
 }
 
 void AHomeDomeBase::RefreshHomeModules()
