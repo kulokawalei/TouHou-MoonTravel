@@ -26,32 +26,34 @@ ATouhouEncounterActor::ATouhouEncounterActor()
 	StallBaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallBaseMesh"));
 	StallBaseMesh->SetupAttachment(RootScene);
 	StallBaseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StallBaseMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) StallBaseMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) StallBaseMesh->SetMaterial(0, MatFinder.Object);
 
 	StallRoofMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallRoofMesh"));
 	StallRoofMesh->SetupAttachment(RootScene);
 	StallRoofMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StallRoofMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) StallRoofMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) StallRoofMesh->SetMaterial(0, MatFinder.Object);
 
 	CharAMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CharAMesh"));
 	CharAMesh->SetupAttachment(RootScene);
 	CharAMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CharAMesh->SetCastShadow(false);
 	if (CylFinder.Succeeded()) CharAMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) CharAMesh->SetMaterial(0, MatFinder.Object);
 
 	CharBMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CharBMesh"));
 	CharBMesh->SetupAttachment(RootScene);
 	CharBMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CharBMesh->SetCastShadow(false);
 	if (CylFinder.Succeeded()) CharBMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) CharBMesh->SetMaterial(0, MatFinder.Object);
 
 	EncounterLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("EncounterLight"));
 	EncounterLight->SetupAttachment(RootScene);
-	EncounterLight->SetRelativeLocation(FVector(0.0f, 0.0f, 260.0f));
-	EncounterLight->SetIntensity(16000.0f);
-	EncounterLight->SetAttenuationRadius(1200.0f);
+	EncounterLight->SetVisibility(false);
 }
 
 void ATouhouEncounterActor::BeginPlay()
@@ -65,10 +67,10 @@ void ATouhouEncounterActor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	AnimTime += DeltaTime;
 
-	// 轻微呼吸/星光悬浮动画
-	const float Bob = FMath::Sin(AnimTime * 2.5f) * 8.0f;
-	CharAMesh->SetRelativeLocation(FVector(-65.0f, 40.0f, 75.0f + Bob));
-	CharBMesh->SetRelativeLocation(FVector(65.0f, 40.0f, 75.0f - Bob));
+	// 2D 顶视左右轻轻呼吸移动，体现灵动感
+	const float Bob = FMath::Sin(AnimTime * 2.5f) * 10.0f;
+	CharAMesh->SetRelativeLocation(FVector(-75.0f, 55.0f + Bob, 22.0f));
+	CharBMesh->SetRelativeLocation(FVector(75.0f, 55.0f - Bob, 22.0f));
 }
 
 void ATouhouEncounterActor::SetupEncounter(ETouhouEncounterKind InKind)
@@ -144,36 +146,32 @@ void ATouhouEncounterActor::BuildVisuals()
 {
 	if (EncounterKind == ETouhouEncounterKind::RingoSeiranDangoStall)
 	{
-		// 暖橙色温控团子摊 + 铃瑚（暖橙）& 清兰（淡蓝）
-		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -60.0f, 65.0f));
-		StallBaseMesh->SetRelativeScale3D(FVector(2.8f, 1.3f, 1.3f));
-		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -60.0f, 195.0f));
-		StallRoofMesh->SetRelativeScale3D(FVector(3.4f, 2.0f, 0.28f));
+		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 15.0f));
+		StallBaseMesh->SetRelativeScale3D(FVector(3.4f, 1.8f, 0.05f));
+		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 19.0f));
+		StallRoofMesh->SetRelativeScale3D(FVector(2.8f, 1.1f, 0.05f));
 
-		CharAMesh->SetRelativeScale3D(FVector(0.45f, 0.45f, 1.15f));
-		CharBMesh->SetRelativeScale3D(FVector(0.45f, 0.45f, 1.15f));
+		CharAMesh->SetRelativeScale3D(FVector(0.92f, 0.92f, 0.05f));
+		CharBMesh->SetRelativeScale3D(FVector(0.92f, 0.92f, 0.05f));
 
 		if (auto* M1 = StallBaseMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.86f, 0.54f, 0.26f, 1.0f));
 		if (auto* M2 = StallRoofMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.85f, 0.36f, 1.0f));
-		if (auto* M3 = CharAMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.58f, 0.22f, 1.0f)); // 铃瑚暖橙
-		if (auto* M4 = CharBMesh->CreateAndSetMaterialInstanceDynamic(0))     M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.32f, 0.58f, 0.96f, 1.0f)); // 清兰苍蓝
-		EncounterLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.38f));
+		if (auto* M3 = CharAMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.58f, 0.22f, 1.0f));
+		if (auto* M4 = CharBMesh->CreateAndSetMaterialInstanceDynamic(0))     M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.32f, 0.58f, 0.96f, 1.0f));
 	}
 	else
 	{
-		// 虹湾观星台星光残影 + 莲子（深紫金）& 梅莉（淡紫粉）
-		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -70.0f, 35.0f));
-		StallBaseMesh->SetRelativeScale3D(FVector(2.6f, 2.6f, 0.4f));
-		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -70.0f, 220.0f));
-		StallRoofMesh->SetRelativeScale3D(FVector(0.35f, 0.35f, 2.6f)); // 观星望远镜塔柱
+		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 15.0f));
+		StallBaseMesh->SetRelativeScale3D(FVector(3.2f, 2.4f, 0.05f));
+		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 19.0f));
+		StallRoofMesh->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.05f));
 
-		CharAMesh->SetRelativeScale3D(FVector(0.42f, 0.42f, 1.25f));
-		CharBMesh->SetRelativeScale3D(FVector(0.42f, 0.42f, 1.22f));
+		CharAMesh->SetRelativeScale3D(FVector(0.88f, 0.88f, 0.05f));
+		CharBMesh->SetRelativeScale3D(FVector(0.88f, 0.88f, 0.05f));
 
 		if (auto* M1 = StallBaseMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.25f, 0.48f, 1.0f));
 		if (auto* M2 = StallRoofMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.65f, 0.72f, 0.98f, 1.0f));
-		if (auto* M3 = CharAMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.46f, 0.32f, 0.78f, 1.0f)); // 莲子深紫
-		if (auto* M4 = CharBMesh->CreateAndSetMaterialInstanceDynamic(0))     M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.64f, 0.96f, 1.0f)); // 梅莉梦幻紫粉
-		EncounterLight->SetLightColor(FLinearColor(0.64f, 0.56f, 1.0f));
+		if (auto* M3 = CharAMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.46f, 0.32f, 0.78f, 1.0f));
+		if (auto* M4 = CharBMesh->CreateAndSetMaterialInstanceDynamic(0))     M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.64f, 0.96f, 1.0f));
 	}
 }

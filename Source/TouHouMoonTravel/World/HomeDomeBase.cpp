@@ -19,44 +19,50 @@ AHomeDomeBase::AHomeDomeBase()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	SetRootComponent(RootScene);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
+	// 纯 2D 顶视扁平家园基地占位布局（主穹顶圆盘 + 右侧樱粉女儿卧室 + 左侧翠绿温室 + 上方暖木观景茶室）
 	MainDomeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MainDomeMesh"));
 	MainDomeMesh->SetupAttachment(RootScene);
-	MainDomeMesh->SetRelativeLocation(FVector(0.0f, -520.0f, 0.0f));
-	MainDomeMesh->SetRelativeScale3D(FVector(6.5f, 6.5f, 4.2f));
-	if (SphereFinder.Succeeded()) MainDomeMesh->SetStaticMesh(SphereFinder.Object);
+	MainDomeMesh->SetRelativeLocation(FVector(0.0f, -520.0f, 14.0f));
+	MainDomeMesh->SetRelativeScale3D(FVector(6.8f, 6.8f, 0.06f));
+	MainDomeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	MainDomeMesh->SetCastShadow(false);
+	if (CylFinder.Succeeded()) MainDomeMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) MainDomeMesh->SetMaterial(0, MatFinder.Object);
 
 	RabbitBedroomMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RabbitBedroomMesh"));
 	RabbitBedroomMesh->SetupAttachment(RootScene);
-	RabbitBedroomMesh->SetRelativeLocation(FVector(420.0f, -560.0f, 110.0f));
-	RabbitBedroomMesh->SetRelativeScale3D(FVector(2.8f, 2.4f, 2.2f));
+	RabbitBedroomMesh->SetRelativeLocation(FVector(460.0f, -540.0f, 16.0f));
+	RabbitBedroomMesh->SetRelativeScale3D(FVector(3.2f, 2.8f, 0.06f));
+	RabbitBedroomMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RabbitBedroomMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) RabbitBedroomMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) RabbitBedroomMesh->SetMaterial(0, MatFinder.Object);
 
 	GreenhouseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GreenhouseMesh"));
 	GreenhouseMesh->SetupAttachment(RootScene);
-	GreenhouseMesh->SetRelativeLocation(FVector(-420.0f, -560.0f, 90.0f));
-	GreenhouseMesh->SetRelativeScale3D(FVector(3.1f, 2.5f, 2.1f));
-	if (SphereFinder.Succeeded()) GreenhouseMesh->SetStaticMesh(SphereFinder.Object);
+	GreenhouseMesh->SetRelativeLocation(FVector(-460.0f, -540.0f, 16.0f));
+	GreenhouseMesh->SetRelativeScale3D(FVector(3.4f, 3.4f, 0.06f));
+	GreenhouseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GreenhouseMesh->SetCastShadow(false);
+	if (CylFinder.Succeeded()) GreenhouseMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) GreenhouseMesh->SetMaterial(0, MatFinder.Object);
 
 	TeaRoomMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeaRoomMesh"));
 	TeaRoomMesh->SetupAttachment(RootScene);
-	TeaRoomMesh->SetRelativeLocation(FVector(0.0f, -940.0f, 130.0f));
-	TeaRoomMesh->SetRelativeScale3D(FVector(4.2f, 2.4f, 2.5f));
+	TeaRoomMesh->SetRelativeLocation(FVector(0.0f, -980.0f, 16.0f));
+	TeaRoomMesh->SetRelativeScale3D(FVector(4.6f, 2.6f, 0.06f));
+	TeaRoomMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TeaRoomMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) TeaRoomMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) TeaRoomMesh->SetMaterial(0, MatFinder.Object);
 
 	WarmHomeLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WarmHomeLight"));
 	WarmHomeLight->SetupAttachment(RootScene);
-	WarmHomeLight->SetRelativeLocation(FVector(0.0f, -240.0f, 420.0f));
-	WarmHomeLight->SetLightColor(FLinearColor(1.0f, 0.74f, 0.36f));
-	WarmHomeLight->SetIntensity(36000.0f);
-	WarmHomeLight->SetAttenuationRadius(2400.0f);
+	WarmHomeLight->SetVisibility(false);
 }
 
 void AHomeDomeBase::BeginPlay()
@@ -93,7 +99,7 @@ FText AHomeDomeBase::GetNextUpgradePrompt() const
 	const FString ExtraTea = (HomeLevel >= 3 && bGreenhouseHarvestReady) ? TEXT("  |  [E] 采收温室月见草 & 开家园茶会") : TEXT("  |  [E] 开家园小茶会");
 	switch (HomeLevel)
 	{
-	case 0: return FText::FromString(TEXT("[U] 建设 Lv.1 扩展恒温核心（消耗：合金x3 | 扩大月球车恒温罩）") + ExtraTea);
+	case 0: return FText::FromString(TEXT("[U] 建设 Lv.1 车载恒温核心（消耗：合金x3 | 为月球车正式解锁移动温度保护带！）") + ExtraTea);
 	case 1: return FText::FromString(TEXT("[U] 建设 Lv.2 女儿温馨卧室（消耗：合金x3 遗物x1 漂流物x1）") + ExtraTea);
 	case 2: return FText::FromString(TEXT("[U] 建设 Lv.3 月见草发光温室（消耗：合金x4 遗物x2）") + ExtraTea);
 	case 3: return FText::FromString(TEXT("[U] 建设 Lv.4 地球观景茶室（消耗：合金x5 遗物x2 漂流物x2）") + ExtraTea);
@@ -137,8 +143,8 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 	switch (HomeLevel)
 	{
 	case 1:
-		if (Sub && Sub->GetRover()) Sub->GetRover()->UpgradeThermalField(240.0f);
-		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.1！恒温核心扩建完成，月球车的恒温保护罩变得更大啦！"));
+		if (Sub && Sub->GetRover()) Sub->GetRover()->UpgradeThermalField(680.0f);
+		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.1！正式为月球车加装了【移动恒温保护带 (6.8m)】，离开宜居带也不怕冷啦！"));
 		break;
 	case 2:
 		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.2！建好了女儿的专属小卧室，里面铺上了软毯和幻想乡布偶！"));

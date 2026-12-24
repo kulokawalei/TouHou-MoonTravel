@@ -25,36 +25,39 @@ ARoadFacility::ARoadFacility()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
+	// 纯 2D 扁平占位设施几何体（关闭 3D 阴影）
 	BaseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BaseMesh"));
 	BaseMesh->SetupAttachment(RootScene);
 	BaseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BaseMesh->SetCastShadow(false);
 	if (CylFinder.Succeeded()) BaseMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) BaseMesh->SetMaterial(0, MatFinder.Object);
 
 	TopAccentMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TopAccentMesh"));
 	TopAccentMesh->SetupAttachment(RootScene);
 	TopAccentMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TopAccentMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) TopAccentMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) TopAccentMesh->SetMaterial(0, MatFinder.Object);
 
 	SecondaryDecorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SecondaryDecorMesh"));
 	SecondaryDecorMesh->SetupAttachment(RootScene);
 	SecondaryDecorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (SphereFinder.Succeeded()) SecondaryDecorMesh->SetStaticMesh(SphereFinder.Object);
+	SecondaryDecorMesh->SetCastShadow(false);
+	if (CylFinder.Succeeded()) SecondaryDecorMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) SecondaryDecorMesh->SetMaterial(0, MatFinder.Object);
 
 	AreaRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AreaRingMesh"));
 	AreaRingMesh->SetupAttachment(RootScene);
-	AreaRingMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 2.0f));
+	AreaRingMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 10.0f));
 	AreaRingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AreaRingMesh->SetCastShadow(false);
 	if (CylFinder.Succeeded()) AreaRingMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) AreaRingMesh->SetMaterial(0, MatFinder.Object);
 
 	FacilityLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FacilityLight"));
 	FacilityLight->SetupAttachment(RootScene);
-	FacilityLight->SetRelativeLocation(FVector(0.0f, 0.0f, 210.0f));
-	FacilityLight->SetIntensity(8500.0f);
-	FacilityLight->SetAttenuationRadius(900.0f);
+	FacilityLight->SetVisibility(false);
 }
 
 void ARoadFacility::BeginPlay()
@@ -364,74 +367,78 @@ void ARoadFacility::RebuildVisualForType()
 	AreaRingMesh->SetVisibility(false);
 	SecondaryDecorMesh->SetVisibility(false);
 
+	// 11 种路侧设施的清晰 2D 顶视占位图形（色块辨识度极高）
 	switch (FacilityType)
 	{
 	case EFacilityType::ThermalBeacon:
 		EffectRadius = 760.0f;
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
-		BaseMesh->SetRelativeScale3D(FVector(0.45f, 0.45f, 2.2f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 235.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(0.75f, 0.75f, 0.55f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.55f, 1.55f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.05f));
 		AreaRingMesh->SetVisibility(true);
-		AreaRingMesh->SetRelativeScale3D(FVector(EffectRadius / 50.0f, EffectRadius / 50.0f, 0.012f));
+		AreaRingMesh->SetRelativeScale3D(FVector(EffectRadius / 50.0f, EffectRadius / 50.0f, 0.01f));
 		break;
 
 	case EFacilityType::LowGravityPad:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 18.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.85f, 1.85f, 0.25f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 42.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.25f, 1.25f, 0.16f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(2.1f, 2.1f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.3f, 0.55f, 0.05f));
 		break;
 
 	case EFacilityType::MiniTorii:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 105.0f));
-		BaseMesh->SetRelativeScale3D(FVector(0.26f, 1.55f, 2.1f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 225.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(0.35f, 2.35f, 0.28f));
+		// 醒目 2D 红白鸟居横梁剪影
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.85f, 1.85f, 0.04f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -25.0f, 21.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(2.55f, 0.45f, 0.05f));
+		SecondaryDecorMesh->SetVisibility(true);
+		SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 28.0f, 20.0f));
+		SecondaryDecorMesh->SetRelativeScale3D(FVector(0.65f, 0.65f, 0.05f));
 		break;
 
 	case EFacilityType::StargazeBench:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 38.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.85f, 0.72f, 0.35f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -32.0f, 75.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.85f, 0.14f, 0.52f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(2.2f, 1.1f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -24.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(2.1f, 0.35f, 0.05f));
 		break;
 
 	case EFacilityType::GraffitiSignpost:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 80.0f));
-		BaseMesh->SetRelativeScale3D(FVector(0.22f, 0.22f, 1.6f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 148.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.35f, 0.18f, 0.85f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.3f, 1.3f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.65f, 0.95f, 0.05f));
 		break;
 
 	case EFacilityType::GlowFlowerBed:
 		{
-			const float BloomScale = 0.65f + GrowthLevel * 0.28f;
-			BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
-			BaseMesh->SetRelativeScale3D(FVector(1.65f, 1.65f, 0.35f));
-			TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f * BloomScale));
-			TopAccentMesh->SetRelativeScale3D(FVector(0.55f * BloomScale, 0.55f * BloomScale, 0.55f * BloomScale));
+			const float BloomScale = 0.70f + GrowthLevel * 0.28f;
+			BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+			BaseMesh->SetRelativeScale3D(FVector(1.9f, 1.9f, 0.04f));
+			TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+			TopAccentMesh->SetRelativeScale3D(FVector(0.85f * BloomScale, 0.85f * BloomScale, 0.05f));
 			SecondaryDecorMesh->SetVisibility(true);
-			SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 90.0f * BloomScale));
-			SecondaryDecorMesh->SetRelativeScale3D(FVector(0.85f * BloomScale, 0.85f * BloomScale, 0.85f * BloomScale));
+			SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 23.0f));
+			SecondaryDecorMesh->SetRelativeScale3D(FVector(0.55f * BloomScale, 0.55f * BloomScale, 0.05f));
 			AreaRingMesh->SetVisibility(true);
 			AreaRingMesh->SetRelativeScale3D(FVector(6.8f, 6.8f, 0.01f));
-			FacilityLight->SetIntensity(6500.0f + GrowthLevel * 3200.0f);
 		}
 		break;
 
 	case EFacilityType::RadioRelay:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 150.0f));
-		BaseMesh->SetRelativeScale3D(FVector(0.24f, 0.24f, 3.0f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 305.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.2f, 0.22f, 0.65f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.5f, 1.5f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(2.2f, 0.35f, 0.05f));
 		break;
 
 	default:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 75.0f));
-		BaseMesh->SetRelativeScale3D(FVector(0.85f, 0.85f, 1.45f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 165.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.35f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.55f, 1.55f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.05f));
 		break;
 	}
 

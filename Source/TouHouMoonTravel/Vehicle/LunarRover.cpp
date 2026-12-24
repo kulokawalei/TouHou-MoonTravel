@@ -5,7 +5,6 @@
 #include "Systems/MoonAudioManager.h"
 #include "Companion/MoonRabbitCompanion.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/PointLightComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/World.h"
@@ -19,97 +18,53 @@ ALunarRover::ALunarRover()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
-	ChassisMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChassisMesh"));
-	ChassisMesh->SetupAttachment(RootScene);
-	ChassisMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 65.0f));
-	ChassisMesh->SetRelativeScale3D(FVector(3.4f, 1.85f, 0.75f));
-	if (CubeFinder.Succeeded()) ChassisMesh->SetStaticMesh(CubeFinder.Object);
-	if (MatFinder.Succeeded()) ChassisMesh->SetMaterial(0, MatFinder.Object);
-
-	CabinMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinMesh"));
-	CabinMesh->SetupAttachment(RootScene);
-	CabinMesh->SetRelativeLocation(FVector(-15.0f, 0.0f, 138.0f));
-	CabinMesh->SetRelativeScale3D(FVector(2.85f, 1.72f, 0.95f));
-	if (CubeFinder.Succeeded()) CabinMesh->SetStaticMesh(CubeFinder.Object);
-	if (MatFinder.Succeeded()) CabinMesh->SetMaterial(0, MatFinder.Object);
-
-	YinYangSpareTireMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("YinYangSpareTireMesh"));
-	YinYangSpareTireMesh->SetupAttachment(RootScene);
-	YinYangSpareTireMesh->SetRelativeLocation(FVector(-172.0f, 0.0f, 110.0f));
-	YinYangSpareTireMesh->SetRelativeRotation(FRotator(90.0f, 0.0f, 0.0f));
-	YinYangSpareTireMesh->SetRelativeScale3D(FVector(0.65f, 0.65f, 0.16f));
-	if (CylFinder.Succeeded()) YinYangSpareTireMesh->SetStaticMesh(CylFinder.Object);
-	if (MatFinder.Succeeded()) YinYangSpareTireMesh->SetMaterial(0, MatFinder.Object);
-
-	// 车顶/车窗 3 种可解锁东方挂件装饰
-	TeruTeruCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeruTeruCharmMesh"));
-	TeruTeruCharmMesh->SetupAttachment(RootScene);
-	TeruTeruCharmMesh->SetRelativeLocation(FVector(120.0f, 65.0f, 200.0f));
-	TeruTeruCharmMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 0.48f));
-	TeruTeruCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (SphereFinder.Succeeded()) TeruTeruCharmMesh->SetStaticMesh(SphereFinder.Object);
-	if (MatFinder.Succeeded()) TeruTeruCharmMesh->SetMaterial(0, MatFinder.Object);
-
-	MiniBroomCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MiniBroomCharmMesh"));
-	MiniBroomCharmMesh->SetupAttachment(RootScene);
-	MiniBroomCharmMesh->SetRelativeLocation(FVector(-35.0f, -65.0f, 205.0f));
-	MiniBroomCharmMesh->SetRelativeRotation(FRotator(0.0f, 20.0f, 90.0f));
-	MiniBroomCharmMesh->SetRelativeScale3D(FVector(0.18f, 0.18f, 1.35f));
-	MiniBroomCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (CylFinder.Succeeded()) MiniBroomCharmMesh->SetStaticMesh(CylFinder.Object);
-	if (MatFinder.Succeeded()) MiniBroomCharmMesh->SetMaterial(0, MatFinder.Object);
-
-	WindChimeCharmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WindChimeCharmMesh"));
-	WindChimeCharmMesh->SetupAttachment(RootScene);
-	WindChimeCharmMesh->SetRelativeLocation(FVector(120.0f, -65.0f, 200.0f));
-	WindChimeCharmMesh->SetRelativeScale3D(FVector(0.28f, 0.28f, 0.42f));
-	WindChimeCharmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (CylFinder.Succeeded()) WindChimeCharmMesh->SetStaticMesh(CylFinder.Object);
-	if (MatFinder.Succeeded()) WindChimeCharmMesh->SetMaterial(0, MatFinder.Object);
-
-	const FVector WheelOffsets[4] = {
-		FVector(105.0f,  95.0f, 36.0f),
-		FVector(105.0f, -95.0f, 36.0f),
-		FVector(-105.0f,  95.0f, 36.0f),
-		FVector(-105.0f, -95.0f, 36.0f)
-	};
-	for (int32 i = 0; i < 4; ++i)
+	auto InitFlatPart = [&](UStaticMeshComponent* Comp, UStaticMesh* Mesh, const FVector& RelLoc, const FVector& RelScale)
 	{
-		UStaticMeshComponent* Wheel = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Wheel_%d"), i));
-		Wheel->SetupAttachment(RootScene);
-		Wheel->SetRelativeLocation(WheelOffsets[i]);
-		Wheel->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
-		Wheel->SetRelativeScale3D(FVector(0.72f, 0.72f, 0.28f));
-		if (CylFinder.Succeeded()) Wheel->SetStaticMesh(CylFinder.Object);
-		if (MatFinder.Succeeded()) Wheel->SetMaterial(0, MatFinder.Object);
-		WheelMeshes.Add(Wheel);
-	}
+		Comp->SetupAttachment(RootScene);
+		Comp->SetRelativeLocation(RelLoc);
+		Comp->SetRelativeScale3D(RelScale);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCastShadow(false);
+		if (Mesh) Comp->SetStaticMesh(Mesh);
+		if (MatFinder.Succeeded()) Comp->SetMaterial(0, MatFinder.Object);
+	};
 
-	ThermalRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThermalRingMesh"));
-	ThermalRingMesh->SetupAttachment(RootScene);
-	ThermalRingMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 2.0f));
-	ThermalRingMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (CylFinder.Succeeded()) ThermalRingMesh->SetStaticMesh(CylFinder.Object);
-	if (MatFinder.Succeeded()) ThermalRingMesh->SetMaterial(0, MatFinder.Object);
+	// 2D 扁平顶视车体（亮青蓝，呼应手绘概念图的蓝色载具！）
+	BodySprite2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodySprite2D"));
+	InitFlatPart(BodySprite2D, CubeFinder.Object, FVector(0.0f, 0.0f, 24.0f), FVector(3.4f, 1.95f, 0.06f));
 
-	WarmCabinLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WarmCabinLight"));
-	WarmCabinLight->SetupAttachment(RootScene);
-	WarmCabinLight->SetRelativeLocation(FVector(0.0f, 0.0f, 220.0f));
-	WarmCabinLight->SetLightColor(FLinearColor(1.0f, 0.76f, 0.42f));
-	WarmCabinLight->SetIntensity(14000.0f);
-	WarmCabinLight->SetAttenuationRadius(1100.0f);
+	// 奶油白车顶（2D 层次分明）
+	RoofWindow2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RoofWindow2D"));
+	InitFlatPart(RoofWindow2D, CubeFinder.Object, FVector(-25.0f, 0.0f, 28.0f), FVector(2.35f, 1.55f, 0.06f));
 
-	HeadlightGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("HeadlightGlow"));
-	HeadlightGlow->SetupAttachment(RootScene);
-	HeadlightGlow->SetRelativeLocation(FVector(230.0f, 0.0f, 95.0f));
-	HeadlightGlow->SetLightColor(FLinearColor(1.0f, 0.92f, 0.72f));
-	HeadlightGlow->SetIntensity(12000.0f);
-	HeadlightGlow->SetAttenuationRadius(1200.0f);
+	// 前挡风玻璃亮色块（一眼看出车头朝向右方 +X！）
+	Windshield2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Windshield2D"));
+	InitFlatPart(Windshield2D, CubeFinder.Object, FVector(122.0f, 0.0f, 29.0f), FVector(0.55f, 1.48f, 0.06f));
 
-	// 8 盘完整东方改编磁带（前 5 盘初始自带，后 3 盘通过秘封俱乐部与旅途解锁）
+	// 车尾博丽朱红阴阳玉备胎圆片
+	YinYangSpare2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("YinYangSpare2D"));
+	InitFlatPart(YinYangSpare2D, CylFinder.Object, FVector(-182.0f, 0.0f, 26.0f), FVector(0.65f, 0.65f, 0.06f));
+
+	// 车头前方 2D 柔光照明扇块（按 H 呼唤时闪亮！）
+	HeadlightBeam2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadlightBeam2D"));
+	InitFlatPart(HeadlightBeam2D, CubeFinder.Object, FVector(310.0f, 0.0f, 16.0f), FVector(2.8f, 1.6f, 0.02f));
+
+	// 3 款 2D 车顶小挂件占位色块
+	TeruTeruCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeruTeruCharm2D"));
+	InitFlatPart(TeruTeruCharm2D, CylFinder.Object, FVector(75.0f, 70.0f, 34.0f), FVector(0.36f, 0.36f, 0.06f));
+
+	MiniBroomCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MiniBroomCharm2D"));
+	InitFlatPart(MiniBroomCharm2D, CubeFinder.Object, FVector(-35.0f, -68.0f, 34.0f), FVector(0.95f, 0.22f, 0.06f));
+
+	WindChimeCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WindChimeCharm2D"));
+	InitFlatPart(WindChimeCharm2D, CylFinder.Object, FVector(75.0f, -70.0f, 34.0f), FVector(0.36f, 0.36f, 0.06f));
+
+	// 2D 地面恒温保护带圆片（初始隐藏，因为车最开始不提供温度带！）
+	ThermalRing2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThermalRing2D"));
+	InitFlatPart(ThermalRing2D, CylFinder.Object, FVector(0.0f, 0.0f, 10.0f), FVector(1.0f, 1.0f, 0.01f));
+
 	TapePlaylist = {
 		FText::FromString(TEXT("竹取飞翔 ~ Lunar Terminus (Lo-fi 公路版)")),
 		FText::FromString(TEXT("狂气之瞳 ~ Invisible Full Moon (深夜爵士)")),
@@ -126,44 +81,15 @@ void ALunarRover::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (UMaterialInstanceDynamic* MID = ChassisMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.24f, 0.44f, 0.62f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* MID = CabinMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.93f, 0.85f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* MID = YinYangSpareTireMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.88f, 0.16f, 0.18f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* MID = TeruTeruCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.28f, 0.28f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* MID = MiniBroomCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.78f, 0.25f, 1.0f));
-	}
-	if (UMaterialInstanceDynamic* MID = WindChimeCharmMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.42f, 0.85f, 1.0f, 1.0f));
-	}
-	for (UStaticMeshComponent* Wheel : WheelMeshes)
-	{
-		if (Wheel)
-		{
-			if (UMaterialInstanceDynamic* MID = Wheel->CreateAndSetMaterialInstanceDynamic(0))
-			{
-				MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.14f, 0.15f, 0.18f, 1.0f));
-			}
-		}
-	}
-	if (UMaterialInstanceDynamic* MID = ThermalRingMesh->CreateAndSetMaterialInstanceDynamic(0))
-	{
-		MID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.95f, 0.65f, 0.25f, 1.0f));
-	}
+	if (auto* M1 = BodySprite2D->CreateAndSetMaterialInstanceDynamic(0))     M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.24f, 0.72f, 0.94f, 1.0f)); // 概念图亮青蓝
+	if (auto* M2 = RoofWindow2D->CreateAndSetMaterialInstanceDynamic(0))     M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.93f, 0.85f, 1.0f));
+	if (auto* M3 = Windshield2D->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.14f, 0.24f, 0.36f, 1.0f));
+	if (auto* M4 = YinYangSpare2D->CreateAndSetMaterialInstanceDynamic(0))   M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.18f, 0.20f, 1.0f));
+	if (auto* M5 = HeadlightBeam2D->CreateAndSetMaterialInstanceDynamic(0))  M5->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.90f, 0.56f, 1.0f));
+	if (auto* M6 = TeruTeruCharm2D->CreateAndSetMaterialInstanceDynamic(0))  M6->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.28f, 0.28f, 1.0f));
+	if (auto* M7 = MiniBroomCharm2D->CreateAndSetMaterialInstanceDynamic(0)) M7->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.80f, 0.24f, 1.0f));
+	if (auto* M8 = WindChimeCharm2D->CreateAndSetMaterialInstanceDynamic(0)) M8->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.38f, 0.88f, 1.0f, 1.0f));
+	if (auto* M9 = ThermalRing2D->CreateAndSetMaterialInstanceDynamic(0))    M9->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.62f, 0.22f, 1.0f));
 
 	RefreshCharmsAndThermalVisual();
 
@@ -178,10 +104,7 @@ void ALunarRover::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	if (!Sub)
-	{
-		return;
-	}
+	if (!Sub) return;
 
 	float TargetSpeed = 0.0f;
 	switch (DriveMode)
@@ -198,13 +121,14 @@ void ALunarRover::Tick(float DeltaTime)
 			: CruiseSpeed * 0.65f * ManualThrottleInput;
 	}
 
-	if (BatteryPercent <= 1.0f && FMath::Abs(TargetSpeed) > SlowFollowSpeed * 0.6f)
+	if (BatteryPercent <= 1.0f && FMath::Abs(TargetSpeed) > SlowFollowSpeed * 0.7f)
 	{
-		TargetSpeed = FMath::Sign(TargetSpeed) * SlowFollowSpeed * 0.6f;
+		TargetSpeed = FMath::Sign(TargetSpeed) * SlowFollowSpeed * 0.7f;
 	}
 
-	CurrentSpeed = FMath::FInterpTo(CurrentSpeed, TargetSpeed, DeltaTime, 4.0f);
+	CurrentSpeed = FMath::FInterpTo(CurrentSpeed, TargetSpeed, DeltaTime, 4.5f);
 
+	// 严格沿红线 (Y = 0) 行驶；不再控制晨昏线位置，由晨昏线自主持续移动！
 	FVector Loc = GetActorLocation();
 	Loc.X += CurrentSpeed * DeltaTime;
 	Loc.Y = 0.0f;
@@ -219,11 +143,11 @@ void ALunarRover::Tick(float DeltaTime)
 		BatteryPercent = FMath::Clamp(BatteryPercent + 15.0f * DeltaTime, 0.0f, MaxBatteryPercent);
 	}
 
+	// 绕月跑完一整圈回到 X=0 家园穹顶
 	if (Loc.X >= Sub->LoopLength)
 	{
 		Loc.X -= Sub->LoopLength;
 		SetActorLocation(Loc);
-		Sub->UpdateTerminatorCenter(Loc.X);
 		Sub->CompleteMoonCycle();
 		RechargeBattery(100.0f);
 	}
@@ -231,12 +155,10 @@ void ALunarRover::Tick(float DeltaTime)
 	{
 		Loc.X = 0.0f;
 		SetActorLocation(Loc);
-		Sub->UpdateTerminatorCenter(Loc.X);
 	}
 	else
 	{
 		SetActorLocation(Loc);
-		Sub->UpdateTerminatorCenter(Loc.X);
 	}
 
 	if (bPlayerInside && CurrentSpeed > 40.0f)
@@ -252,37 +174,35 @@ void ALunarRover::Tick(float DeltaTime)
 
 void ALunarRover::UpdateVisuals(float DeltaTime)
 {
-	const float WheelSpinDeg = (CurrentSpeed / 36.0f) * (180.0f / PI) * DeltaTime;
-	for (UStaticMeshComponent* Wheel : WheelMeshes)
-	{
-		if (Wheel)
-		{
-			Wheel->AddLocalRotation(FRotator(WheelSpinDeg, 0.0f, 0.0f));
-		}
-	}
-
 	if (HornFlashTimer > 0.0f)
 	{
 		HornFlashTimer -= DeltaTime;
-		const float Pulse = 0.5f + 0.5f * FMath::Sin(HornFlashTimer * 22.0f);
-		HeadlightGlow->SetIntensity(12000.0f + Pulse * 38000.0f);
-		WarmCabinLight->SetIntensity(14000.0f + Pulse * 20000.0f);
+		const float Pulse = 1.0f + 0.55f * FMath::Abs(FMath::Sin(HornFlashTimer * 16.0f));
+		HeadlightBeam2D->SetRelativeScale3D(FVector(2.8f * Pulse, 1.6f * Pulse, 0.02f));
 	}
 	else
 	{
-		HeadlightGlow->SetIntensity(12000.0f);
-		WarmCabinLight->SetIntensity(14000.0f);
+		HeadlightBeam2D->SetRelativeScale3D(FVector(2.4f, 1.35f, 0.02f));
 	}
 }
 
 void ALunarRover::RefreshCharmsAndThermalVisual()
 {
-	TeruTeruCharmMesh->SetVisibility(bHasTeruTeruCharm);
-	MiniBroomCharmMesh->SetVisibility(bHasMiniBroomCharm);
-	WindChimeCharmMesh->SetVisibility(bHasWindChimeCharm);
+	TeruTeruCharm2D->SetVisibility(bHasTeruTeruCharm);
+	MiniBroomCharm2D->SetVisibility(bHasMiniBroomCharm);
+	WindChimeCharm2D->SetVisibility(bHasWindChimeCharm);
 
-	const float RingScale = ThermalFieldRadius / 50.0f;
-	ThermalRingMesh->SetRelativeScale3D(FVector(RingScale, RingScale, 0.015f));
+	// 未解锁车载温度带时隐藏温度环；解锁后清晰画出 2D 暖橙色温度圈！
+	if (HasThermalField())
+	{
+		ThermalRing2D->SetVisibility(true);
+		const float RingScale = ThermalFieldRadius / 50.0f;
+		ThermalRing2D->SetRelativeScale3D(FVector(RingScale, RingScale, 0.01f));
+	}
+	else
+	{
+		ThermalRing2D->SetVisibility(false);
+	}
 }
 
 void ALunarRover::SetDriveMode(EVehicleDriveMode NewMode)
@@ -422,9 +342,17 @@ void ALunarRover::RechargeBattery(float Amount)
 	BatteryPercent = FMath::Clamp(BatteryPercent + Amount, 0.0f, MaxBatteryPercent);
 }
 
-void ALunarRover::UpgradeThermalField(float BonusRadius)
+void ALunarRover::UpgradeThermalField(float TargetOrBonusRadius)
 {
-	ThermalFieldRadius += BonusRadius;
+	if (!bHasThermalField)
+	{
+		bHasThermalField = true;
+		ThermalFieldRadius = FMath::Max(680.0f, TargetOrBonusRadius);
+	}
+	else
+	{
+		ThermalFieldRadius += TargetOrBonusRadius;
+	}
 	RefreshCharmsAndThermalVisual();
 }
 
@@ -435,5 +363,5 @@ FVector ALunarRover::GetExitLocation() const
 
 FVector ALunarRover::GetPassengerSeatWorldLocation() const
 {
-	return GetActorLocation() + FVector(35.0f, -28.0f, 165.0f);
+	return GetActorLocation() + FVector(10.0f, -20.0f, 45.0f);
 }

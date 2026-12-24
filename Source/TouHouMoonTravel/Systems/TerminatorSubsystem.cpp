@@ -18,21 +18,39 @@ void UTerminatorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	CurrentCycle = 1;
-	TerminatorCenterX = 800.0f;
+	TerminatorCenterX = 1200.0f;
 
 	AddJournalEntry(
-		FText::FromString(TEXT("启程 · 晨昏线上的第一道车辙")),
-		FText::FromString(TEXT("月球白昼 +120°C，黑夜 -180°C，唯有这条窄窄的晨昏线温柔如春。今天我发动了恒温探索车，沿着静海旧港的红线出发。"))
+		FText::FromString(TEXT("启程 · 追逐流动的晨昏线")),
+		FText::FromString(TEXT("月球白昼 +120°C，黑夜 -180°C，唯有那条一直在缓慢东移的晨昏线宜居带温和如春。车子还没有装恒温护盾，得紧跟着宜居带一路拾荒回家！"))
 	);
+}
+
+void UTerminatorSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (bPauseTerminatorMotion || LoopLength <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	// 晨昏线始终自主匀速沿 +X 环月推进！
+	TerminatorCenterX += TerminatorMoveSpeed * DeltaTime;
+	if (TerminatorCenterX >= LoopLength)
+	{
+		TerminatorCenterX = FMath::Fmod(TerminatorCenterX, LoopLength);
+	}
+}
+
+TStatId UTerminatorSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UTerminatorSubsystem, STATGROUP_Tickables);
 }
 
 void UTerminatorSubsystem::RegisterRover(ALunarRover* InRover)
 {
 	RegisteredRover = InRover;
-	if (InRover)
-	{
-		TerminatorCenterX = InRover->GetActorLocation().X;
-	}
 }
 
 void UTerminatorSubsystem::RegisterCompanion(AMoonRabbitCompanion* InCompanion)
@@ -58,9 +76,39 @@ void UTerminatorSubsystem::UnregisterFacility(ARoadFacility* InFacility)
 	RegisteredFacilities.Remove(InFacility);
 }
 
-void UTerminatorSubsystem::UpdateTerminatorCenter(float NewCenterX)
+float UTerminatorSubsystem::GetWrappedSignedDeltaX(float TargetX, float OriginX) const
 {
-	TerminatorCenterX = FMath::Clamp(NewCenterX, 0.0f, LoopLength);
+	if (LoopLength <= KINDA_SMALL_NUMBER)
+	{
+		return TargetX - OriginX;
+	}
+	float Diff = FMath::Fmod(TargetX - OriginX, LoopLength);
+	if (Diff > LoopLength * 0.5f)
+	{
+		Diff -= LoopLength;
+	}
+	else if (Diff < -LoopLength * 0.5f)
+	{
+		Diff += LoopLength;
+	}
+	return Diff;
+}
+
+bool UTerminatorSubsystem::IsInsideHabitableBand(float WorldX) const
+{
+	return FMath::Abs(GetWrappedSignedDeltaX(WorldX, TerminatorCenterX)) <= TerminatorSafeHalfWidthX;
+}
+
+void UTerminatorSubsystem::SetTerminatorCenter(float NewCenterX)
+{
+	if (LoopLength > KINDA_SMALL_NUMBER)
+	{
+		TerminatorCenterX = FMath::Fmod(NewCenterX, LoopLength);
+		if (TerminatorCenterX < 0.0f)
+		{
+			TerminatorCenterX += LoopLength;
+		}
+	}
 }
 
 void UTerminatorSubsystem::CompleteMoonCycle()
@@ -74,7 +122,6 @@ void UTerminatorSubsystem::CompleteMoonCycle()
 		Audio->PlayCycleCompleteFanfare();
 	}
 
-	// 1. 触发所有路侧永久设施的“跨圈收获/生长/积尘演变”
 	for (int32 i = RegisteredFacilities.Num() - 1; i >= 0; --i)
 	{
 		if (ARoadFacility* Facility = RegisteredFacilities[i].Get())
@@ -87,24 +134,19 @@ void UTerminatorSubsystem::CompleteMoonCycle()
 		}
 	}
 
-	// 2. 推进小月兔成长状态与身高刻痕
 	if (AMoonRabbitCompanion* Companion = RegisteredCompanion.Get())
 	{
 		Companion->OnCycleCompleted(CurrentCycle);
 	}
 
-	// 3. 刷新家园温室月见草产出（若已建温室）
 	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get())
 	{
 		Dome->OnNewCycleHomeRefresh(CurrentCycle);
 	}
 
-	// 4. 自动生成本圈环月手账日记
 	GenerateCycleJournalEntry(JustCompletedCycle);
-
 	OnCycleCompleted.Broadcast(CurrentCycle);
 
-	// 5. 推进铃仙跨星球电波剧情链或发放彩蛋回信
 	if (!TryAdvanceReisenStory(false))
 	{
 		const int32 RelayCount = CountFacilitiesOfType(EFacilityType::RadioRelay);
@@ -124,7 +166,6 @@ void UTerminatorSubsystem::CompleteMoonCycle()
 		}
 	}
 
-	// 6. 自动持久化存档
 	if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 	{
 		SaveJourneyToDisk(Player);
@@ -196,7 +237,7 @@ void UTerminatorSubsystem::GenerateCycleJournalEntry(int32 CompletedCycle)
 	FString Body;
 	if (!Rabbit || Rabbit->GrowthStage == ERabbitGrowthStage::NotFound)
 	{
-		Body = FString::Printf(TEXT("独自完成了第 %d 圈环月晨昏线之旅，沿途已留下 %d 座永久设施，家园目前 Lv.%d。听说静海旧港废墟里还有一只迷途小月兔在等我。"),
+		Body = FString::Printf(TEXT("追着不断移动的晨昏线完成了第 %d 圈环月之旅，沿途已留下 %d 座永久设施，家园目前 Lv.%d。"),
 			CompletedCycle, FacCount, HomeLv);
 	}
 	else
@@ -204,17 +245,17 @@ void UTerminatorSubsystem::GenerateCycleJournalEntry(int32 CompletedCycle)
 		const ERabbitPersonalityBias Bias = Rabbit->GetPersonalityBias();
 		if (Bias == ERabbitPersonalityBias::GentleListener)
 		{
-			Body = FString::Printf(TEXT("和%s一起绕完第 %d 圈回家啦！她现在长到了 %.1f cm，总爱靠在副驾轻声听我聊地球上的事。一路上我们亲手留下了 %d 座灯火设施。"),
-				*Rabbit->RabbitName.ToString(), CompletedCycle, Rabbit->HeightCm, FacCount);
+			Body = FString::Printf(TEXT("和%s一起追着晨昏线绕完第 %d 圈回家啦！她现在长到了 %.1f cm，总爱靠在副驾轻声听我聊地球上的事。"),
+				*Rabbit->RabbitName.ToString(), CompletedCycle, Rabbit->HeightCm);
 		}
 		else if (Bias == ERabbitPersonalityBias::EnergeticTinker)
 		{
-			Body = FString::Printf(TEXT("第 %d 圈大丰收！%s（身高 %.1f cm）干劲满满，和我一起把 %d 座设施扎在了月面上，家园已经建设到 Lv.%d 啦！"),
+			Body = FString::Printf(TEXT("第 %d 圈大丰收！%s（身高 %.1f cm）干劲满满，和我一起在宜居带里建了 %d 座设施，家园已达 Lv.%d 啦！"),
 				CompletedCycle, *Rabbit->RabbitName.ToString(), Rabbit->HeightCm, FacCount, HomeLv);
 		}
 		else
 		{
-			Body = FString::Printf(TEXT("第 %d 圈平安归家。车厢里放着东方八音盒磁带，%s（%.1f cm）安静地陪我看过整片蓝地球与 %d 座路侧灯塔，什么都不用说也很治愈。"),
+			Body = FString::Printf(TEXT("第 %d 圈平安归家。听着东方八音盒磁带，%s（%.1f cm）安静陪我追过整圈光影与 %d 座路侧灯塔，什么都不用说也很治愈。"),
 				CompletedCycle, *Rabbit->RabbitName.ToString(), Rabbit->HeightCm, FacCount);
 		}
 	}
@@ -231,7 +272,7 @@ void UTerminatorSubsystem::AddJournalEntry(const FText& Title, const FText& Cont
 	Entry.CycleNumber = CurrentCycle;
 	Entry.Title = Title;
 	Entry.Content = Content;
-	JournalEntries.Insert(Entry, 0); // 最新手账排在最前
+	JournalEntries.Insert(Entry, 0);
 	if (JournalEntries.Num() > 40)
 	{
 		JournalEntries.SetNum(40);
@@ -243,6 +284,7 @@ float UTerminatorSubsystem::EvaluateTemperatureAtLocation(const FVector& WorldLo
 	bOutProtected = false;
 	OutProtectionSource.Empty();
 
+	// 1. 家园恒温穹顶（起点/终点 X=0 与 LoopLength 附近）
 	if (const AHomeDomeBase* Dome = RegisteredHomeDome.Get())
 	{
 		const float DistToHomeStart = FVector::Dist2D(WorldLocation, Dome->GetActorLocation());
@@ -255,17 +297,22 @@ float UTerminatorSubsystem::EvaluateTemperatureAtLocation(const FVector& WorldLo
 		}
 	}
 
+	// 2. 月球车温度带（初始不提供温度带！需家园 Lv.1 解锁车载恒温罩后才生效）
 	if (const ALunarRover* Rover = RegisteredRover.Get())
 	{
-		const float DistToRover = FVector::Dist2D(WorldLocation, Rover->GetActorLocation());
-		if (DistToRover <= Rover->GetThermalFieldRadius())
+		if (Rover->HasThermalField())
 		{
-			bOutProtected = true;
-			OutProtectionSource = TEXT("月球车恒温罩");
-			return ComfortableTempC;
+			const float DistToRover = FVector::Dist2D(WorldLocation, Rover->GetActorLocation());
+			if (DistToRover <= Rover->GetThermalFieldRadius())
+			{
+				bOutProtected = true;
+				OutProtectionSource = TEXT("车载恒温带");
+				return ComfortableTempC;
+			}
 		}
 	}
 
+	// 3. 玩家沿途建造的“暖阳恒温灯塔 / 月见草恒温花坛”
 	for (const TWeakObjectPtr<ARoadFacility>& WeakFac : RegisteredFacilities)
 	{
 		if (const ARoadFacility* Fac = WeakFac.Get())
@@ -283,31 +330,24 @@ float UTerminatorSubsystem::EvaluateTemperatureAtLocation(const FVector& WorldLo
 		}
 	}
 
-	const float DeltaX = WorldLocation.X - TerminatorCenterX;
-	float TempC = ComfortableTempC;
-
-	if (FMath::Abs(DeltaX) > TerminatorSafeHalfWidthX)
+	// 4. 移动中的晨昏线宜居带判定：
+	//    只要 X 处于宜居带内，无论 Y 上下走到地图白线的哪个位置，都是 22°C 舒适温度，可随意走动！
+	const float DeltaX = GetWrappedSignedDeltaX(WorldLocation.X, TerminatorCenterX);
+	if (FMath::Abs(DeltaX) <= TerminatorSafeHalfWidthX)
 	{
-		const float ExcessX = FMath::Abs(DeltaX) - TerminatorSafeHalfWidthX;
-		const float AlphaX = FMath::Clamp(ExcessX / 3000.0f, 0.0f, 1.0f);
-		if (DeltaX > 0.0f)
-		{
-			TempC = FMath::Lerp(ComfortableTempC, DayExtremeTempC, AlphaX);
-		}
-		else
-		{
-			TempC = FMath::Lerp(ComfortableTempC, NightExtremeTempC, AlphaX);
-		}
+		bOutProtected = true;
+		OutProtectionSource = TEXT("晨昏线宜居带");
+		return ComfortableTempC;
 	}
 
-	const float AbsY = FMath::Abs(WorldLocation.Y);
-	if (AbsY > BaseSafeRangeY)
+	// 5. 超出移动晨昏线：前方白昼升温至 +120°C，后方黑夜骤降至 -180°C
+	const float ExcessX = FMath::Abs(DeltaX) - TerminatorSafeHalfWidthX;
+	const float AlphaX = FMath::Clamp(ExcessX / 2600.0f, 0.0f, 1.0f);
+	if (DeltaX > 0.0f)
 	{
-		const float AlphaY = FMath::Clamp((AbsY - BaseSafeRangeY) / FMath::Max(1.0f, MapHalfWidthY - BaseSafeRangeY), 0.0f, 1.0f);
-		TempC -= AlphaY * 85.0f;
+		return FMath::Lerp(ComfortableTempC, DayExtremeTempC, AlphaX);
 	}
-
-	return FMath::Clamp(TempC, NightExtremeTempC, DayExtremeTempC);
+	return FMath::Lerp(ComfortableTempC, NightExtremeTempC, AlphaX);
 }
 
 EMoonLoopSegment UTerminatorSubsystem::GetSegmentAtX(float WorldX) const
@@ -322,11 +362,10 @@ EMoonLoopSegment UTerminatorSubsystem::GetSegmentAtX(float WorldX) const
 
 float UTerminatorSubsystem::GetLoopProgress(float WorldX) const
 {
-	if (LoopLength <= KINDA_SMALL_NUMBER)
-	{
-		return 0.0f;
-	}
-	return FMath::Clamp(WorldX / LoopLength, 0.0f, 1.0f);
+	if (LoopLength <= KINDA_SMALL_NUMBER) return 0.0f;
+	float Wrapped = FMath::Fmod(WorldX, LoopLength);
+	if (Wrapped < 0.0f) Wrapped += LoopLength;
+	return FMath::Clamp(Wrapped / LoopLength, 0.0f, 1.0f);
 }
 
 int32 UTerminatorSubsystem::CountFacilitiesOfType(EFacilityType Type) const
@@ -336,10 +375,7 @@ int32 UTerminatorSubsystem::CountFacilitiesOfType(EFacilityType Type) const
 	{
 		if (const ARoadFacility* Fac = WeakFac.Get())
 		{
-			if (Fac->FacilityType == Type)
-			{
-				Count++;
-			}
+			if (Fac->FacilityType == Type) Count++;
 		}
 	}
 	return Count;
@@ -352,21 +388,14 @@ void UTerminatorSubsystem::BroadcastRadioMessage(const FText& SenderName, const 
 	Archive.Sender = SenderName;
 	Archive.Message = MessageText;
 	RadioArchive.Insert(Archive, 0);
-	if (RadioArchive.Num() > 40)
-	{
-		RadioArchive.SetNum(40);
-	}
-
+	if (RadioArchive.Num() > 40) RadioArchive.SetNum(40);
 	OnRadioBroadcastReceived.Broadcast(SenderName, MessageText);
 }
 
 bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 {
 	UMoonTravelSaveGame* SaveObj = Cast<UMoonTravelSaveGame>(UGameplayStatics::CreateSaveGameObject(UMoonTravelSaveGame::StaticClass()));
-	if (!SaveObj)
-	{
-		return false;
-	}
+	if (!SaveObj) return false;
 
 	SaveObj->CurrentCycle = CurrentCycle;
 	SaveObj->LastRecordedMood = LastRecordedMood;
@@ -380,7 +409,7 @@ bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 	{
 		SaveObj->RoverWorldX = Rover->GetActorLocation().X;
 		SaveObj->RoverBattery = Rover->BatteryPercent;
-		SaveObj->RoverThermalRadius = Rover->ThermalFieldRadius;
+		SaveObj->RoverThermalRadius = Rover->HasThermalField() ? Rover->ThermalFieldRadius : 0.0f;
 		SaveObj->CurrentTapeIndex = Rover->CurrentTapeIndex;
 		SaveObj->UnlockedTapeCount = Rover->UnlockedTapeCount;
 		SaveObj->bHasTeruTeruCharm = Rover->bHasTeruTeruCharm;
@@ -421,23 +450,15 @@ bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 		}
 	}
 
-	const bool bOk = UGameplayStatics::SaveGameToSlot(SaveObj, SaveSlotName, 0);
-	UE_LOG(LogMoonTravel, Log, TEXT("存档%s（第 %d 圈，永久设施 %d 座）"), bOk ? TEXT("成功") : TEXT("失败"), CurrentCycle, SaveObj->SavedFacilities.Num());
-	return bOk;
+	return UGameplayStatics::SaveGameToSlot(SaveObj, SaveSlotName, 0);
 }
 
 bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 {
-	if (!UGameplayStatics::DoesSaveGameExist(SaveSlotName, 0))
-	{
-		return false;
-	}
+	if (!UGameplayStatics::DoesSaveGameExist(SaveSlotName, 0)) return false;
 
 	UMoonTravelSaveGame* SaveObj = Cast<UMoonTravelSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, 0));
-	if (!SaveObj)
-	{
-		return false;
-	}
+	if (!SaveObj) return false;
 
 	CurrentCycle = FMath::Max(1, SaveObj->CurrentCycle);
 	LastRecordedMood = SaveObj->LastRecordedMood;
@@ -451,14 +472,23 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 	{
 		Rover->SetActorLocation(FVector(FMath::Clamp(SaveObj->RoverWorldX, 0.0f, LoopLength - 200.0f), 0.0f, 0.0f));
 		Rover->BatteryPercent = SaveObj->RoverBattery;
-		Rover->ThermalFieldRadius = SaveObj->RoverThermalRadius;
+		if (SaveObj->HomeLevel >= 1 && SaveObj->RoverThermalRadius > 10.0f)
+		{
+			Rover->bHasThermalField = true;
+			Rover->ThermalFieldRadius = SaveObj->RoverThermalRadius;
+		}
+		else
+		{
+			Rover->bHasThermalField = false;
+			Rover->ThermalFieldRadius = 0.0f;
+		}
 		Rover->CurrentTapeIndex = SaveObj->CurrentTapeIndex;
 		Rover->UnlockedTapeCount = FMath::Max(5, SaveObj->UnlockedTapeCount);
 		Rover->bHasTeruTeruCharm = SaveObj->bHasTeruTeruCharm;
 		Rover->bHasMiniBroomCharm = SaveObj->bHasMiniBroomCharm;
 		Rover->bHasWindChimeCharm = SaveObj->bHasWindChimeCharm;
 		Rover->RefreshCharmsAndThermalVisual();
-		UpdateTerminatorCenter(Rover->GetActorLocation().X);
+		SetTerminatorCenter(Rover->GetActorLocation().X + 400.0f);
 	}
 
 	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get())
@@ -479,26 +509,16 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 	if (AMoonRabbitCompanion* Rabbit = RegisteredCompanion.Get())
 	{
 		Rabbit->ApplyLoadedState(
-			SaveObj->RabbitStage,
-			SaveObj->RabbitAffection,
-			SaveObj->RabbitHeightCm,
-			SaveObj->TalkCareScore,
-			SaveObj->CoopExploreScore,
-			SaveObj->QuietCompanyScore,
-			SaveObj->EquippedAccessory,
-			SaveObj->UnlockedAccessories,
-			SaveObj->HeightMarks,
+			SaveObj->RabbitStage, SaveObj->RabbitAffection, SaveObj->RabbitHeightCm,
+			SaveObj->TalkCareScore, SaveObj->CoopExploreScore, SaveObj->QuietCompanyScore,
+			SaveObj->EquippedAccessory, SaveObj->UnlockedAccessories, SaveObj->HeightMarks,
 			LastRecordedMood
 		);
 	}
 
-	// 清除已有设施后完整还原玩家沿途建好的每一座永久设施！
 	for (int32 i = RegisteredFacilities.Num() - 1; i >= 0; --i)
 	{
-		if (ARoadFacility* Existing = RegisteredFacilities[i].Get())
-		{
-			Existing->Destroy();
-		}
+		if (ARoadFacility* Existing = RegisteredFacilities[i].Get()) Existing->Destroy();
 	}
 	RegisteredFacilities.Empty();
 
@@ -512,7 +532,6 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 		}
 	}
 
-	UE_LOG(LogMoonTravel, Log, TEXT("读档成功！已恢复第 %d 圈进度与 %d 座永久路侧设施。"), CurrentCycle, SaveObj->SavedFacilities.Num());
 	return true;
 }
 

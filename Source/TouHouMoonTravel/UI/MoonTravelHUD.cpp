@@ -701,15 +701,27 @@ public:
 			ThermalEdgeOverlay->SetVisibility(EVisibility::Collapsed);
 		}
 
-		// ---- 1. 顶部环月晨昏线进度条 ----
+		// ---- 1. 顶部环月晨昏线进度条（同时标明移动中的晨昏线中心位置与玩家相对方位！）----
 		const float RefX = Rover ? Rover->GetActorLocation().X : Player->GetActorLocation().X;
 		const float Progress = Sub->GetLoopProgress(RefX);
+		const float TermProgress = Sub->GetLoopProgress(Sub->TerminatorCenterX);
+		const float SignedDelta = Sub->GetWrappedSignedDeltaX(Player->GetActorLocation().X, Sub->TerminatorCenterX);
+		FString BandHint = TEXT("位于宜居带内 ✓");
+		if (SignedDelta < -Sub->TerminatorSafeHalfWidthX)
+		{
+			BandHint = FString::Printf(TEXT("落后晨昏线 %.0fm · 快向右追!"), (-SignedDelta - Sub->TerminatorSafeHalfWidthX) / 100.0f);
+		}
+		else if (SignedDelta > Sub->TerminatorSafeHalfWidthX)
+		{
+			BandHint = FString::Printf(TEXT("冲进白昼区 %.0fm · 稍等晨昏线!"), (SignedDelta - Sub->TerminatorSafeHalfWidthX) / 100.0f);
+		}
+
 		const FString SegName = MoonTravelText::GetSegmentDisplayName(Sub->GetSegmentAtX(RefX)).ToString();
 		const FString HomeTitle = Dome ? Dome->GetCurrentHomeTitle().ToString() : TEXT("月面避难所");
 
 		TopLoopText->SetText(FText::FromString(FString::Printf(
-			TEXT("第 %d 圈  |  %s  |  环月 %.0f%%  |  %s  |  路侧设施 %d 座"),
-			Sub->CurrentCycle, *SegName, Progress * 100.0f, *HomeTitle, Sub->GetFacilities().Num())));
+			TEXT("第%d圈 | %s | 车 %.0f%% · 移动晨昏线 %.0f%% [%s] | %s"),
+			Sub->CurrentCycle, *SegName, Progress * 100.0f, TermProgress * 100.0f, *BandHint, *HomeTitle)));
 		LoopProgressBar->SetPercent(Progress);
 
 		// ---- 2. 左上角温度与载具状态 ----
@@ -736,11 +748,14 @@ public:
 
 		if (Rover)
 		{
+			const FString ThermalBandStr = Rover->HasThermalField()
+				? FString::Printf(TEXT("已装 (%.1fm)"), Rover->GetThermalFieldRadius() / 100.0f)
+				: TEXT("未安装 (回家升Lv.1解锁)");
 			RoverInfoText->SetText(FText::FromString(FString::Printf(
-				TEXT("月球车档位：%s   |   电量：%.0f%%\n恒温罩半径：%.1fm   |   状态：%s\n♪ 磁带 (%d/%d)：%s"),
+				TEXT("月球车档位：%s   |   电量：%.0f%%\n车载温度带：%s   |   %s\n♪ 磁带 (%d/%d)：%s"),
 				*MoonTravelText::GetDriveModeDisplayName(Rover->DriveMode).ToString(),
 				Rover->BatteryPercent,
-				Rover->GetThermalFieldRadius() / 100.0f,
+				*ThermalBandStr,
 				Player->bInRover ? TEXT("驾驶中") : TEXT("路侧探索"),
 				Rover->CurrentTapeIndex + 1, Rover->UnlockedTapeCount,
 				*Rover->GetCurrentTapeTitle().ToString())));

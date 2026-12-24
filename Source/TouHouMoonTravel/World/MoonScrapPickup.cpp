@@ -13,10 +13,12 @@ AMoonScrapPickup::AMoonScrapPickup()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	SetRootComponent(RootScene);
 
+	// 纯 2D 扁平菱形拾荒物占位图块（无 3D 阴影，旋转呼吸极醒目！）
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
 	VisualMesh->SetupAttachment(RootScene);
 	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	VisualMesh->SetRelativeScale3D(FVector(0.55f, 0.55f, 0.55f));
+	VisualMesh->SetCastShadow(false);
+	VisualMesh->SetRelativeScale3D(FVector(0.75f, 0.75f, 0.05f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (CubeMesh.Succeeded())
@@ -32,14 +34,13 @@ AMoonScrapPickup::AMoonScrapPickup()
 
 	GlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowLight"));
 	GlowLight->SetupAttachment(VisualMesh);
-	GlowLight->SetIntensity(2200.0f);
-	GlowLight->SetAttenuationRadius(320.0f);
+	GlowLight->SetVisibility(false);
 }
 
 void AMoonScrapPickup::BeginPlay()
 {
 	Super::BeginPlay();
-	BaseZ = GetActorLocation().Z;
+	BaseZ = 18.0f;
 	FloatTime = FMath::FRandRange(0.0f, 6.28f);
 	RefreshVisualColor();
 }
@@ -48,17 +49,13 @@ void AMoonScrapPickup::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (bCollected)
-	{
-		return;
-	}
+	if (bCollected) return;
 
-	FloatTime += DeltaTime * 2.2f;
-	FVector Loc = GetActorLocation();
-	Loc.Z = BaseZ + FMath::Sin(FloatTime) * 10.0f;
-	SetActorLocation(Loc);
-
-	VisualMesh->AddLocalRotation(FRotator(0.0f, 45.0f * DeltaTime, 15.0f * DeltaTime));
+	FloatTime += DeltaTime * 3.0f;
+	const float Pulse = 1.0f + 0.14f * FMath::Sin(FloatTime);
+	const float BaseSize = (Category == EScrapCategory::BasicAlloy) ? 0.72f : 0.88f;
+	VisualMesh->SetRelativeScale3D(FVector(BaseSize * Pulse, BaseSize * Pulse, 0.05f));
+	VisualMesh->AddLocalRotation(FRotator(0.0f, 55.0f * DeltaTime, 0.0f));
 }
 
 void AMoonScrapPickup::ConfigureScrap(EScrapCategory InCategory, const FText& InName, const FText& InComment, int32 InQuantity)
@@ -86,31 +83,16 @@ void AMoonScrapPickup::RespawnForNewCycle()
 
 void AMoonScrapPickup::RefreshVisualColor()
 {
-	FLinearColor Color(0.68f, 0.74f, 0.80f, 1.0f);
-	FVector Scale(0.55f, 0.55f, 0.45f);
-
+	FLinearColor Color(0.55f, 0.78f, 0.96f, 1.0f);
 	switch (Category)
 	{
-	case EScrapCategory::BasicAlloy:
-		Color = FLinearColor(0.55f, 0.72f, 0.88f, 1.0f);
-		break;
-	case EScrapCategory::MoonCapitalRelic:
-		Color = FLinearColor(0.95f, 0.85f, 0.42f, 1.0f); // 月都金玉色
-		Scale = FVector(0.62f, 0.62f, 0.62f);
-		break;
-	case EScrapCategory::GensokyoDrift:
-		Color = FLinearColor(0.96f, 0.35f, 0.62f, 1.0f); // 隙间樱紫色
-		Scale = FVector(0.66f, 0.45f, 0.66f);
-		break;
+	case EScrapCategory::BasicAlloy:       Color = FLinearColor(0.50f, 0.80f, 0.98f, 1.0f); break; // 淡蓝菱形合金
+	case EScrapCategory::MoonCapitalRelic: Color = FLinearColor(1.0f, 0.86f, 0.32f, 1.0f); break;  // 金黄月都遗物
+	case EScrapCategory::GensokyoDrift:    Color = FLinearColor(1.0f, 0.38f, 0.68f, 1.0f); break;  // 樱紫幻想乡漂流物
 	}
 
-	VisualMesh->SetRelativeScale3D(Scale);
 	if (UMaterialInstanceDynamic* MID = VisualMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
-	}
-	if (GlowLight)
-	{
-		GlowLight->SetLightColor(Color);
 	}
 }

@@ -34,48 +34,58 @@ AMoonTravelCharacter::AMoonTravelCharacter()
 	GetCharacterMovement()->MaxWalkSpeed = 520.0f;
 	GetCharacterMovement()->GravityScale = 0.55f;
 
+	// 纯 2D 顶视正交相机：始终以玩家为中心，1:1 贴合概念图横版卷轴视角！
+	// Pitch = -90° 垂直向下俯视，Yaw = -90° 使屏幕右 = +X（载具路线 ->），屏幕上 = -Y，屏幕下 = +Y
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 1550.0f;
-	CameraBoom->SetRelativeRotation(FRotator(-58.0f, -90.0f, 0.0f));
+	CameraBoom->TargetArmLength = 2200.0f;
+	CameraBoom->SetRelativeRotation(FRotator(-90.0f, -90.0f, 0.0f));
 	CameraBoom->bUsePawnControlRotation = false;
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
 	CameraBoom->bInheritRoll = false;
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bEnableCameraLag = true;
-	CameraBoom->CameraLagSpeed = 6.0f;
+	CameraBoom->CameraLagSpeed = 7.0f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
+	FollowCamera->ProjectionMode = ECameraProjectionMode::Orthographic;
+	FollowCamera->bAutoCalculateOrthoPlanes = false;
+	FollowCamera->OrthoWidth = 2800.0f;
+	FollowCamera->OrthoNearClipPlane = 10.0f;
+	FollowCamera->OrthoFarClipPlane = 10000.0f;
 
+	// 纯 2D 顶视占位美术：亮绿色圆点身体 + 金色圆形面罩 + 前方朝向小标（呼应概念图绿圈玩家！）
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
 	SuitBodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SuitBodyMesh"));
 	SuitBodyMesh->SetupAttachment(RootComponent);
-	SuitBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -15.0f));
-	SuitBodyMesh->SetRelativeScale3D(FVector(0.52f, 0.52f, 0.95f));
+	SuitBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -52.0f));
+	SuitBodyMesh->SetRelativeScale3D(FVector(1.05f, 1.05f, 0.06f));
 	SuitBodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	SuitBodyMesh->SetCastShadow(false);
 	if (CylFinder.Succeeded()) SuitBodyMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) SuitBodyMesh->SetMaterial(0, MatFinder.Object);
 
 	HelmetMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HelmetMesh"));
 	HelmetMesh->SetupAttachment(RootComponent);
-	HelmetMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
-	HelmetMesh->SetRelativeScale3D(FVector(0.58f, 0.58f, 0.58f));
+	HelmetMesh->SetRelativeLocation(FVector(14.0f, 0.0f, -46.0f));
+	HelmetMesh->SetRelativeScale3D(FVector(0.58f, 0.58f, 0.06f));
 	HelmetMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	if (SphereFinder.Succeeded()) HelmetMesh->SetStaticMesh(SphereFinder.Object);
+	HelmetMesh->SetCastShadow(false);
+	if (CylFinder.Succeeded()) HelmetMesh->SetStaticMesh(CylFinder.Object);
 	if (MatFinder.Succeeded()) HelmetMesh->SetMaterial(0, MatFinder.Object);
 
 	BackpackMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BackpackMesh"));
 	BackpackMesh->SetupAttachment(RootComponent);
-	BackpackMesh->SetRelativeLocation(FVector(-28.0f, 0.0f, 5.0f));
-	BackpackMesh->SetRelativeScale3D(FVector(0.28f, 0.42f, 0.58f));
+	BackpackMesh->SetRelativeLocation(FVector(-42.0f, 0.0f, -49.0f));
+	BackpackMesh->SetRelativeScale3D(FVector(0.32f, 0.62f, 0.06f));
 	BackpackMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	BackpackMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) BackpackMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) BackpackMesh->SetMaterial(0, MatFinder.Object);
 }
@@ -84,11 +94,11 @@ void AMoonTravelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (auto* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.94f, 0.98f, 1.0f));
-	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))   M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.72f, 0.22f, 1.0f));
-	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0)) M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.78f, 0.42f, 1.0f));
+	if (auto* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.30f, 0.88f, 0.42f, 1.0f)); // 概念图亮绿玩家圈
+	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))   M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.80f, 0.28f, 1.0f)); // 金色宇航面罩
+	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0)) M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.94f, 0.96f, 0.99f, 1.0f)); // 洁白氧气背包
 
-	ShowNotice(FText::FromString(TEXT("欢迎来到月球晨昏线！沿红线开月球车出发，去静海旧港废墟迎接小月兔吧~")), 8.5f);
+	ShowNotice(FText::FromString(TEXT("2D 月面晨昏线：宜居带一直在向右移动！带内可自由走动拾荒，车初始无温度带，按 [Q] 开启慢速伴行追随晨昏线吧~")), 9.0f);
 }
 
 void AMoonTravelCharacter::Tick(float DeltaTime)
@@ -103,9 +113,9 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
 
-	// 沉浸巡航模式时镜头微拉远并更平滑，适合挂机看风景
-	const float DesiredArm = bAmbientCruiseMode ? 2450.0f : (bInRover ? 2100.0f : 1450.0f);
-	CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, DesiredArm, DeltaTime, 3.8f);
+	// 2D 正交视窗宽度动态平滑缩放（始终以玩家为中心）
+	const float DesiredOrthoWidth = bAmbientCruiseMode ? 4300.0f : (bInRover ? 3600.0f : 2750.0f);
+	FollowCamera->OrthoWidth = FMath::FInterpTo(FollowCamera->OrthoWidth, DesiredOrthoWidth, DeltaTime, 4.2f);
 
 	if (bInRover && Rover)
 	{
@@ -174,17 +184,8 @@ void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	if (!Sub) return;
 
-	if (bInRover)
-	{
-		bInThermalProtection = true;
-		ThermalProtectionSource = TEXT("月球车温暖车厢");
-		CurrentAmbientTempC = Sub->ComfortableTempC;
-		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 24.0f * DeltaTime, 0.0f, 100.0f);
-		return;
-	}
-
-	// 露营恒温帐篷同样提供舒适温暖
-	if (ActiveCampTent && FVector::Dist2D(GetActorLocation(), ActiveCampTent->GetActorLocation()) <= 480.0f)
+	// 露营恒温帐篷提供临时舒适保护
+	if (!bInRover && ActiveCampTent && FVector::Dist2D(GetActorLocation(), ActiveCampTent->GetActorLocation()) <= 480.0f)
 	{
 		bInThermalProtection = true;
 		ThermalProtectionSource = TEXT("恒温露营小帐篷");
@@ -193,34 +194,52 @@ void AMoonTravelCharacter::UpdateThermalState(float DeltaTime)
 		return;
 	}
 
+	// 车初始不提供外部温度带！仅当家园 Lv.1 解锁车载恒温罩后，车厢内外才自带恒温保护
+	const ALunarRover* Rover = Sub->GetRover();
+	if (bInRover && Rover && Rover->HasThermalField())
+	{
+		bInThermalProtection = true;
+		ThermalProtectionSource = TEXT("车载恒温护盾");
+		CurrentAmbientTempC = Sub->ComfortableTempC;
+		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 24.0f * DeltaTime, 0.0f, 100.0f);
+		return;
+	}
+
 	CurrentAmbientTempC = Sub->EvaluateTemperatureAtLocation(GetActorLocation(), bInThermalProtection, ThermalProtectionSource);
 
 	if (bInThermalProtection || (CurrentAmbientTempC >= 0.0f && CurrentAmbientTempC <= 45.0f))
 	{
-		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 16.0f * DeltaTime, 0.0f, 100.0f);
+		SuitComfortPercent = FMath::Clamp(SuitComfortPercent + 18.0f * DeltaTime, 0.0f, 100.0f);
 	}
 	else
 	{
+		// 处于移动晨昏线之外的黑夜极寒或白昼灼热区：
+		// 未升级恒温带的月球车外壳只能稍微减缓掉温速度，仍需追上移动中的晨昏线！
 		const float Severity = (CurrentAmbientTempC < 0.0f)
-			? FMath::Clamp(-CurrentAmbientTempC / 120.0f, 0.25f, 1.8f)
-			: FMath::Clamp((CurrentAmbientTempC - 45.0f) / 75.0f, 0.25f, 1.8f);
-		SuitComfortPercent = FMath::Clamp(SuitComfortPercent - 6.5f * Severity * DeltaTime, 0.0f, 100.0f);
+			? FMath::Clamp(-CurrentAmbientTempC / 120.0f, 0.30f, 1.8f)
+			: FMath::Clamp((CurrentAmbientTempC - 45.0f) / 75.0f, 0.30f, 1.8f);
+		const float CabinMitigation = bInRover ? 0.55f : 1.0f;
+		SuitComfortPercent = FMath::Clamp(SuitComfortPercent - 7.5f * Severity * CabinMitigation * DeltaTime, 0.0f, 100.0f);
 
+		// 治愈向兜底机制：舒适度归零时温和地把车与玩家牵引回当前晨昏线宜居带中心
 		if (SuitComfortPercent <= 0.1f)
 		{
-			if (ALunarRover* Rover = Sub->GetRover())
+			SuitComfortPercent = 72.0f;
+			if (ALunarRover* MutRover = Sub->GetRover())
 			{
-				SuitComfortPercent = 65.0f;
+				const FVector SafeCenter(Sub->TerminatorCenterX, 0.0f, 0.0f);
+				MutRover->SetActorLocation(SafeCenter);
 				bInRover = true;
-				Rover->bPlayerInside = true;
+				MutRover->bPlayerInside = true;
 				GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				SetActorHiddenInGame(true);
-				ShowNotice(FText::FromString(TEXT("月面温差太大啦！月球车自动牵引索把你温柔地拉回车厢取暖了~")), 6.5f);
+				SetActorLocation(SafeCenter + FVector(0.0f, 0.0f, 120.0f));
+				ShowNotice(FText::FromString(TEXT("被移动的晨昏线甩出宜居带啦！应急推进器把你们温柔地送回了宜居带中心~")), 7.0f);
 				if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 				{
 					if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 					{
-						Rabbit->SayBubble(FText::FromString(TEXT("吓我一跳！快喝口热茶暖暖手，下次先在路边立座暖阳恒温灯塔再往远处走嘛！")), 7.5f);
+						Rabbit->SayBubble(FText::FromString(TEXT("呼…好险！晨昏线一直在往前走呢，快按 [Q] 开启慢速伴行跟紧它，或者回家升 Lv.1 给车装上恒温带吧！")), 8.5f);
 					}
 				}
 			}
@@ -674,6 +693,11 @@ void AMoonTravelCharacter::NextRoverTape()
 void AMoonTravelCharacter::OpenMenuMode(EMoonMenuMode NewMode)
 {
 	CurrentMenuMode = NewMode;
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		// 打开情绪树洞/手账/商店等界面时温柔暂停晨昏线移动，让玩家安心互动阅读
+		Sub->bPauseTerminatorMotion = (NewMode != EMoonMenuMode::None);
+	}
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
 		PC->bShowMouseCursor = (NewMode != EMoonMenuMode::None);

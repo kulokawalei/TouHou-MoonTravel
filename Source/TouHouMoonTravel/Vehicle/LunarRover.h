@@ -8,16 +8,15 @@
 #include "LunarRover.generated.h"
 
 class UStaticMeshComponent;
-class UPointLightComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverDriveModeChanged, EVehicleDriveMode, NewMode);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverHornHonked, FText, CompanionReply);
 
 /**
- * 月面恒温探索车（沿概念图中“红线”行驶的移动小家）
- * - 严格沿 Y=0 环月轨道行驶，支持 停车/慢速伴行/正常巡航 三档状态
- * - 自带恒温保护力场、蓄电池、8 盘可解锁东方改编磁带机、车内 3 种东方挂件可视化与车窗涂鸦互动
- * - 驶过 LoopLength 后无缝绕回 X=0 家园穹顶，触发完成一圈事件
+ * 2D 扁平占位美术月面探索车（对应手绘概念图中的青蓝色载具）：
+ * - 沿红线 (Y=0) 行驶，慢速伴行正好与移动中的晨昏线同速！
+ * - 初始不提供外部温度带 (bHasThermalField = false)，需回家园建设 Lv.1 恒温核心后解锁车载温度带！
+ * - 驶过 LoopLength 后绕回 X=0 家园穹顶，触发完成一圈事件
  */
 UCLASS()
 class TOUHOUMOONTRAVEL_API ALunarRover : public AActor
@@ -33,17 +32,24 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	EVehicleDriveMode DriveMode = EVehicleDriveMode::Stopped;
 
+	/** 慢速伴行速度 (cm/s) —— 与晨昏线自然移速同步，方便下车从容拾荒 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
-	float SlowFollowSpeed = 240.0f;
+	float SlowFollowSpeed = 140.0f;
 
+	/** 正常巡航速度 (cm/s) —— 可迅速追上移动中的晨昏线 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	float CruiseSpeed = 680.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	float ManualThrottleInput = 0.0f;
 
+	/** 是否已解锁车载外部温度带（最开始为 false，车不提供温度带！） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Thermal")
-	float ThermalFieldRadius = 760.0f;
+	bool bHasThermalField = false;
+
+	/** 解锁后的恒温保护带半径 (cm)，初始为 0 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Thermal")
+	float ThermalFieldRadius = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Power")
 	float BatteryPercent = 100.0f;
@@ -52,19 +58,17 @@ public:
 	float MaxBatteryPercent = 100.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Power")
-	float BatteryDrainPerSec = 0.25f;
+	float BatteryDrainPerSec = 0.22f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Radio")
 	int32 CurrentTapeIndex = 0;
 
-	/** 当前已解锁磁带数（初始 5 盘，通过邂逅秘封俱乐部/拾荒解锁至 8 盘） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Radio")
 	int32 UnlockedTapeCount = 5;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Radio")
 	TArray<FText> TapePlaylist;
 
-	/** 车内/车顶东方挂件装饰（实体模型可见！） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
 	bool bHasTeruTeruCharm = false;
 
@@ -74,7 +78,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
 	bool bHasWindChimeCharm = false;
 
-	/** 最近一次在起雾车窗上的涂鸦名称 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
 	FText LatestWindowDoodle = FText::FromString(TEXT("空白雾气车窗"));
 
@@ -96,7 +99,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Rover|Radio")
 	FText NextCassetteTape();
 
-	/** 解锁隐藏东方磁带（如秘封俱乐部观测站磁带） */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Radio")
 	FText UnlockNextHiddenTape();
 
@@ -106,22 +108,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Rover|Interaction")
 	void TriggerHornCall();
 
-	/** 在起雾车窗上涂鸦（毛玉 / 阴阳玉 / 蓝地球 / 兔耳），触发女儿可爱评价 */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Interaction")
 	FText DoodleOnFoggyWindow();
 
 	UFUNCTION(BlueprintCallable, Category = "Rover|Power")
 	void RechargeBattery(float Amount = 100.0f);
 
+	/** 解锁或扩大车载恒温保护带（家园升级后才开始提供温度带！） */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Thermal")
-	void UpgradeThermalField(float BonusRadius);
+	void UpgradeThermalField(float TargetOrBonusRadius);
 
-	/** 刷新车内挂件与恒温罩视觉 */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Decoration")
 	void RefreshCharmsAndThermalVisual();
 
 	UFUNCTION(BlueprintPure, Category = "Rover|Thermal")
-	float GetThermalFieldRadius() const { return ThermalFieldRadius; }
+	bool HasThermalField() const { return bHasThermalField && ThermalFieldRadius > 1.0f; }
+
+	UFUNCTION(BlueprintPure, Category = "Rover|Thermal")
+	float GetThermalFieldRadius() const { return bHasThermalField ? ThermalFieldRadius : 0.0f; }
 
 	UFUNCTION(BlueprintPure, Category = "Rover|Interaction")
 	FVector GetExitLocation() const;
@@ -136,35 +140,33 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> RootScene;
 
+	/** 2D 扁平占位美术组件（顶视极简剪影） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> ChassisMesh;
+	TObjectPtr<UStaticMeshComponent> BodySprite2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> CabinMesh;
+	TObjectPtr<UStaticMeshComponent> RoofWindow2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> YinYangSpareTireMesh;
+	TObjectPtr<UStaticMeshComponent> Windshield2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> TeruTeruCharmMesh;
+	TObjectPtr<UStaticMeshComponent> YinYangSpare2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> MiniBroomCharmMesh;
+	TObjectPtr<UStaticMeshComponent> HeadlightBeam2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> WindChimeCharmMesh;
+	TObjectPtr<UStaticMeshComponent> TeruTeruCharm2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UStaticMeshComponent> ThermalRingMesh;
+	TObjectPtr<UStaticMeshComponent> MiniBroomCharm2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UPointLightComponent> WarmCabinLight;
+	TObjectPtr<UStaticMeshComponent> WindChimeCharm2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UPointLightComponent> HeadlightGlow;
-
-	UPROPERTY()
-	TArray<TObjectPtr<UStaticMeshComponent>> WheelMeshes;
+	TObjectPtr<UStaticMeshComponent> ThermalRing2D;
 
 	float CurrentSpeed = 0.0f;
 	float HornFlashTimer = 0.0f;
