@@ -31,35 +31,46 @@ ALunarRover::ALunarRover()
 		if (MatFinder.Succeeded()) Comp->SetMaterial(0, MatFinder.Object);
 	};
 
-	// 2D 扁平顶视车体（亮青蓝，呼应手绘概念图的蓝色载具！）
+	// 48° 经典 2D 纸片侧面立牌复古露营面包车（宽沿 X、高沿 Z、厚度极薄，面向镜头，超有公路电影味！）
+	// 下半车身（亮青蓝）
 	BodySprite2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodySprite2D"));
-	InitFlatPart(BodySprite2D, CubeFinder.Object, FVector(0.0f, 0.0f, 24.0f), FVector(3.4f, 1.95f, 0.06f));
+	InitFlatPart(BodySprite2D, CubeFinder.Object, FVector(0.0f, 0.0f, 75.0f), FVector(3.4f, 0.14f, 0.85f));
 
-	// 奶油白车顶（2D 层次分明）
+	// 上半奶油白车厢
 	RoofWindow2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RoofWindow2D"));
-	InitFlatPart(RoofWindow2D, CubeFinder.Object, FVector(-25.0f, 0.0f, 28.0f), FVector(2.35f, 1.55f, 0.06f));
+	InitFlatPart(RoofWindow2D, CubeFinder.Object, FVector(-12.0f, 0.0f, 152.0f), FVector(3.15f, 0.14f, 0.72f));
 
-	// 前挡风玻璃亮色块（一眼看出车头朝向右方 +X！）
+	// 明亮暖黄色大侧窗（小月兔在车内时就立在车窗里看你！）
 	Windshield2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Windshield2D"));
-	InitFlatPart(Windshield2D, CubeFinder.Object, FVector(122.0f, 0.0f, 29.0f), FVector(0.55f, 1.48f, 0.06f));
+	InitFlatPart(Windshield2D, CubeFinder.Object, FVector(45.0f, 8.0f, 150.0f), FVector(1.85f, 0.08f, 0.52f));
 
 	// 车尾博丽朱红阴阳玉备胎圆片
 	YinYangSpare2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("YinYangSpare2D"));
-	InitFlatPart(YinYangSpare2D, CylFinder.Object, FVector(-182.0f, 0.0f, 26.0f), FVector(0.65f, 0.65f, 0.06f));
+	InitFlatPart(YinYangSpare2D, CylFinder.Object, FVector(-180.0f, 4.0f, 102.0f), FVector(0.62f, 0.10f, 0.62f));
+	YinYangSpare2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
 
-	// 车头前方 2D 柔光照明扇块（按 H 呼唤时闪亮！）
+	// 前后两只 2D 大黑轮
+	FrontWheel2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FrontWheel2D"));
+	InitFlatPart(FrontWheel2D, CylFinder.Object, FVector(102.0f, 10.0f, 38.0f), FVector(0.76f, 0.10f, 0.76f));
+	FrontWheel2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+
+	RearWheel2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RearWheel2D"));
+	InitFlatPart(RearWheel2D, CylFinder.Object, FVector(-102.0f, 10.0f, 38.0f), FVector(0.76f, 0.10f, 0.76f));
+	RearWheel2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+
+	// 车头前方地面柔光照明块（按 H 呼唤时闪亮！）
 	HeadlightBeam2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadlightBeam2D"));
-	InitFlatPart(HeadlightBeam2D, CubeFinder.Object, FVector(310.0f, 0.0f, 16.0f), FVector(2.8f, 1.6f, 0.02f));
+	InitFlatPart(HeadlightBeam2D, CubeFinder.Object, FVector(310.0f, 0.0f, 14.0f), FVector(2.8f, 1.35f, 0.02f));
 
-	// 3 款 2D 车顶小挂件占位色块
+	// 车顶 3 款 2D 东方小挂件立牌（装上后一眼就能看见挂在车顶上！）
 	TeruTeruCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeruTeruCharm2D"));
-	InitFlatPart(TeruTeruCharm2D, CylFinder.Object, FVector(75.0f, 70.0f, 34.0f), FVector(0.36f, 0.36f, 0.06f));
+	InitFlatPart(TeruTeruCharm2D, CubeFinder.Object, FVector(110.0f, 10.0f, 206.0f), FVector(0.32f, 0.08f, 0.44f));
 
 	MiniBroomCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MiniBroomCharm2D"));
-	InitFlatPart(MiniBroomCharm2D, CubeFinder.Object, FVector(-35.0f, -68.0f, 34.0f), FVector(0.95f, 0.22f, 0.06f));
+	InitFlatPart(MiniBroomCharm2D, CubeFinder.Object, FVector(-20.0f, 10.0f, 204.0f), FVector(1.05f, 0.08f, 0.22f));
 
 	WindChimeCharm2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WindChimeCharm2D"));
-	InitFlatPart(WindChimeCharm2D, CylFinder.Object, FVector(75.0f, -70.0f, 34.0f), FVector(0.36f, 0.36f, 0.06f));
+	InitFlatPart(WindChimeCharm2D, CubeFinder.Object, FVector(-115.0f, 10.0f, 206.0f), FVector(0.30f, 0.08f, 0.42f));
 
 	// 2D 地面恒温保护带圆片（初始隐藏，因为车最开始不提供温度带！）
 	ThermalRing2D = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ThermalRing2D"));
@@ -83,8 +94,10 @@ void ALunarRover::BeginPlay()
 
 	if (auto* M1 = BodySprite2D->CreateAndSetMaterialInstanceDynamic(0))     M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.24f, 0.72f, 0.94f, 1.0f)); // 概念图亮青蓝
 	if (auto* M2 = RoofWindow2D->CreateAndSetMaterialInstanceDynamic(0))     M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.93f, 0.85f, 1.0f));
-	if (auto* M3 = Windshield2D->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.14f, 0.24f, 0.36f, 1.0f));
+	if (auto* M3 = Windshield2D->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.88f, 0.56f, 1.0f)); // 暖黄温馨车窗！
 	if (auto* M4 = YinYangSpare2D->CreateAndSetMaterialInstanceDynamic(0))   M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.92f, 0.18f, 0.20f, 1.0f));
+	if (auto* M4a = FrontWheel2D->CreateAndSetMaterialInstanceDynamic(0))    M4a->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.10f, 0.11f, 0.14f, 1.0f));
+	if (auto* M4b = RearWheel2D->CreateAndSetMaterialInstanceDynamic(0))     M4b->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.10f, 0.11f, 0.14f, 1.0f));
 	if (auto* M5 = HeadlightBeam2D->CreateAndSetMaterialInstanceDynamic(0))  M5->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.90f, 0.56f, 1.0f));
 	if (auto* M6 = TeruTeruCharm2D->CreateAndSetMaterialInstanceDynamic(0))  M6->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.28f, 0.28f, 1.0f));
 	if (auto* M7 = MiniBroomCharm2D->CreateAndSetMaterialInstanceDynamic(0)) M7->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.80f, 0.24f, 1.0f));
@@ -363,5 +376,6 @@ FVector ALunarRover::GetExitLocation() const
 
 FVector ALunarRover::GetPassengerSeatWorldLocation() const
 {
-	return GetActorLocation() + FVector(10.0f, -20.0f, 45.0f);
+	// 小月兔坐在暖黄大侧窗里探出头看着外面的你！
+	return GetActorLocation() + FVector(38.0f, 16.0f, 96.0f);
 }

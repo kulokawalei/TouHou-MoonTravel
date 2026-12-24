@@ -17,11 +17,11 @@ ACampTentActor::ACampTentActor()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
-	// 纯 2D 扁平暖黄帐篷 + 呼吸篝火圆炉占位美术
+	// 48° 2D 立牌暖黄三角帐篷 + 跳动篝火炉
 	TentCanopyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TentCanopyMesh"));
 	TentCanopyMesh->SetupAttachment(RootScene);
-	TentCanopyMesh->SetRelativeLocation(FVector(0.0f, -95.0f, 18.0f));
-	TentCanopyMesh->SetRelativeScale3D(FVector(2.3f, 1.8f, 0.05f));
+	TentCanopyMesh->SetRelativeLocation(FVector(0.0f, -85.0f, 95.0f));
+	TentCanopyMesh->SetRelativeScale3D(FVector(2.3f, 0.14f, 1.9f));
 	TentCanopyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TentCanopyMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) TentCanopyMesh->SetStaticMesh(CubeFinder.Object);
@@ -29,11 +29,11 @@ ACampTentActor::ACampTentActor()
 
 	StoveMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StoveMesh"));
 	StoveMesh->SetupAttachment(RootScene);
-	StoveMesh->SetRelativeLocation(FVector(120.0f, 25.0f, 20.0f));
-	StoveMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.05f));
+	StoveMesh->SetRelativeLocation(FVector(120.0f, 20.0f, 38.0f));
+	StoveMesh->SetRelativeScale3D(FVector(0.75f, 0.12f, 0.75f));
 	StoveMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StoveMesh->SetCastShadow(false);
-	if (CylFinder.Succeeded()) StoveMesh->SetStaticMesh(CylFinder.Object);
+	if (CubeFinder.Succeeded()) StoveMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) StoveMesh->SetMaterial(0, MatFinder.Object);
 
 	CampfireLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CampfireLight"));
@@ -60,5 +60,5 @@ void ACampTentActor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	FlickerTime += DeltaTime * 5.0f;
 	const float Pulse = 1.0f + 0.16f * FMath::Sin(FlickerTime);
-	StoveMesh->SetRelativeScale3D(FVector(0.95f * Pulse, 0.95f * Pulse, 0.05f));
+	StoveMesh->SetRelativeScale3D(FVector(0.75f * Pulse, 0.12f, 0.75f * Pulse));
 }

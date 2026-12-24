@@ -367,78 +367,78 @@ void ARoadFacility::RebuildVisualForType()
 	AreaRingMesh->SetVisibility(false);
 	SecondaryDecorMesh->SetVisibility(false);
 
-	// 11 种路侧设施的清晰 2D 顶视占位图形（色块辨识度极高）
+	// 11 种路侧设施的 48° 俯斜 2D 纸片立牌造型（竖立面向镜头，剪影辨识度极高！）
 	switch (FacilityType)
 	{
 	case EFacilityType::ThermalBeacon:
 		EffectRadius = 760.0f;
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.55f, 1.55f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.05f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 95.0f));
+		BaseMesh->SetRelativeScale3D(FVector(0.45f, 0.10f, 1.9f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 4.0f, 210.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(0.95f, 0.10f, 0.65f));
 		AreaRingMesh->SetVisibility(true);
 		AreaRingMesh->SetRelativeScale3D(FVector(EffectRadius / 50.0f, EffectRadius / 50.0f, 0.01f));
 		break;
 
 	case EFacilityType::LowGravityPad:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 14.0f));
 		BaseMesh->SetRelativeScale3D(FVector(2.1f, 2.1f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.3f, 0.55f, 0.05f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 48.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.3f, 0.10f, 0.65f));
 		break;
 
 	case EFacilityType::MiniTorii:
-		// 醒目 2D 红白鸟居横梁剪影
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.85f, 1.85f, 0.04f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -25.0f, 21.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(2.55f, 0.45f, 0.05f));
+		// 经典博丽朱红 2D 立牌鸟居（高大醒目！）
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 110.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.55f, 0.10f, 2.2f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 5.0f, 230.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(2.65f, 0.12f, 0.36f));
 		SecondaryDecorMesh->SetVisibility(true);
-		SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 28.0f, 20.0f));
-		SecondaryDecorMesh->SetRelativeScale3D(FVector(0.65f, 0.65f, 0.05f));
+		SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 6.0f, 175.0f));
+		SecondaryDecorMesh->SetRelativeScale3D(FVector(2.1f, 0.12f, 0.24f));
 		break;
 
 	case EFacilityType::StargazeBench:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(2.2f, 1.1f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -24.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(2.1f, 0.35f, 0.05f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 42.0f));
+		BaseMesh->SetRelativeScale3D(FVector(2.1f, 0.14f, 0.45f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, -10.0f, 88.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(2.1f, 0.10f, 0.58f));
 		break;
 
 	case EFacilityType::GraffitiSignpost:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.3f, 1.3f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.65f, 0.95f, 0.05f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
+		BaseMesh->SetRelativeScale3D(FVector(0.24f, 0.10f, 1.35f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 4.0f, 148.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.65f, 0.10f, 0.95f));
 		break;
 
 	case EFacilityType::GlowFlowerBed:
 		{
-			const float BloomScale = 0.70f + GrowthLevel * 0.28f;
-			BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-			BaseMesh->SetRelativeScale3D(FVector(1.9f, 1.9f, 0.04f));
-			TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-			TopAccentMesh->SetRelativeScale3D(FVector(0.85f * BloomScale, 0.85f * BloomScale, 0.05f));
+			const float BloomScale = 0.72f + GrowthLevel * 0.28f;
+			BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 22.0f));
+			BaseMesh->SetRelativeScale3D(FVector(1.85f, 1.45f, 0.06f));
+			TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 58.0f * BloomScale));
+			TopAccentMesh->SetRelativeScale3D(FVector(0.32f * BloomScale, 0.10f, 0.95f * BloomScale));
 			SecondaryDecorMesh->SetVisibility(true);
-			SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 23.0f));
-			SecondaryDecorMesh->SetRelativeScale3D(FVector(0.55f * BloomScale, 0.55f * BloomScale, 0.05f));
+			SecondaryDecorMesh->SetRelativeLocation(FVector(0.0f, 5.0f, 118.0f * BloomScale));
+			SecondaryDecorMesh->SetRelativeScale3D(FVector(0.85f * BloomScale, 0.10f, 0.75f * BloomScale));
 			AreaRingMesh->SetVisibility(true);
 			AreaRingMesh->SetRelativeScale3D(FVector(6.8f, 6.8f, 0.01f));
 		}
 		break;
 
 	case EFacilityType::RadioRelay:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.5f, 1.5f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(2.2f, 0.35f, 0.05f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 140.0f));
+		BaseMesh->SetRelativeScale3D(FVector(0.26f, 0.10f, 2.8f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 4.0f, 290.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.9f, 0.10f, 0.55f));
 		break;
 
 	default:
-		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 16.0f));
-		BaseMesh->SetRelativeScale3D(FVector(1.55f, 1.55f, 0.05f));
-		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 20.0f));
-		TopAccentMesh->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.05f));
+		BaseMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
+		BaseMesh->SetRelativeScale3D(FVector(1.25f, 0.12f, 1.35f));
+		TopAccentMesh->SetRelativeLocation(FVector(0.0f, 5.0f, 152.0f));
+		TopAccentMesh->SetRelativeScale3D(FVector(1.35f, 0.12f, 0.42f));
 		break;
 	}
 

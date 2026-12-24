@@ -33,21 +33,25 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** 环月一周总长度 (cm) */
+	/** 环月一周总长度 (cm)：360m（5 大特色路段每段 72m，宽敞舒展） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MoonLoop")
-	float LoopLength = 25000.0f;
+	float LoopLength = 36000.0f;
+
+	/** 跑完一整圈对应的“1 个月球日 (00:00~24:00)”现实游玩时长（秒）：默认 720s = 12 分钟，推荐 12~15 分钟 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MoonLoop")
+	float MoonDayDurationSeconds = 720.0f;
 
 	/** 地图上下纵深半宽 (cm)，概念图白线为 [-MapHalfWidthY, +MapHalfWidthY] */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "MoonLoop")
 	float MapHalfWidthY = 2400.0f;
 
-	/** 晨昏线自主移动速度 (cm/s) —— 始终匀速向右推进，慢速伴行档位可正好与它同步 */
+	/** 晨昏线自主移动速度 (cm/s) —— 自动等于 LoopLength / MoonDayDurationSeconds = 50 cm/s，慢而温柔 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Terminator")
-	float TerminatorMoveSpeed = 140.0f;
+	float TerminatorMoveSpeed = 50.0f;
 
-	/** 宜居带沿 X 轴的半宽 (cm)，总宜居宽度为 2 * TerminatorSafeHalfWidthX = 52m，带内可自由随意走动 */
+	/** 宜居带沿 X 轴的半宽 (cm)：总宽 72m，原地停在前缘可安心拾荒长达 2 分 24 秒！ */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Terminator")
-	float TerminatorSafeHalfWidthX = 2600.0f;
+	float TerminatorSafeHalfWidthX = 3600.0f;
 
 	/** 是否暂停晨昏线移动（仅在打开情绪树洞/手账/商店等模态面板时温柔暂停，避免聊天时被甩出宜居带） */
 	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "Terminator")
@@ -129,6 +133,14 @@ public:
 	/** 计算任意世界坐标的温度：宜居带内随意走动恒为 22°C；超出宜居带按白昼(+120°C)/黑夜(-180°C)变化 */
 	UFUNCTION(BlueprintPure, Category = "Terminator")
 	float EvaluateTemperatureAtLocation(const FVector& WorldLocation, bool& bOutProtected, FString& OutProtectionSource) const;
+
+	/** 获取当前环月对应的“月球日时刻 (00:00 ~ 24:00)”格式化文本 */
+	UFUNCTION(BlueprintPure, Category = "MoonLoop")
+	FString GetMoonDayClockText() const;
+
+	/** 计算在给定位置原地不动时，距离后方黑夜边界追上还剩多少秒（<=0 表示已落入黑夜） */
+	UFUNCTION(BlueprintPure, Category = "Terminator")
+	float GetRemainingSecondsBeforeNight(float WorldX) const;
 
 	UFUNCTION(BlueprintPure, Category = "MoonLoop")
 	EMoonLoopSegment GetSegmentAtX(float WorldX) const;

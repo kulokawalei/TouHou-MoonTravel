@@ -31,12 +31,12 @@ AMoonRabbitCompanion::AMoonRabbitCompanion()
 		if (MatFinder.Succeeded()) Comp->SetMaterial(0, MatFinder.Object);
 	};
 
-	// 纯 2D 顶视扁平可爱小月兔占位美术（一眼就能看出萌萌的长耳朵！）
+	// 48° 2D 纸片立牌小月兔造型（正面面向镜头，站立高度随三阶段成长真实肉眼拔高！）
 	BodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BodyMesh"));
-	InitFlatRabbitPart(BodyMesh, CylFinder.Object, RootScene);
+	InitFlatRabbitPart(BodyMesh, CubeFinder.Object, RootScene);
 
 	HeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadMesh"));
-	InitFlatRabbitPart(HeadMesh, CylFinder.Object, RootScene);
+	InitFlatRabbitPart(HeadMesh, CubeFinder.Object, RootScene);
 
 	LeftEarMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeftEarMesh"));
 	InitFlatRabbitPart(LeftEarMesh, CubeFinder.Object, HeadMesh);
@@ -96,12 +96,12 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 
 	HopAnimTime += DeltaTime;
 
-	// 2D 顶视状态下未收养时兔耳左右微微发抖
+	// 48° 立牌状态下未收养时兔耳左右发抖、微微低头
 	if (GrowthStage == ERabbitGrowthStage::NotFound)
 	{
-		const float Shiver = FMath::Sin(HopAnimTime * 14.0f) * 6.0f;
-		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, -24.0f + Shiver, 0.0f));
-		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 24.0f - Shiver, 0.0f));
+		const float Shiver = FMath::Sin(HopAnimTime * 14.0f) * 8.0f;
+		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -26.0f + Shiver));
+		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 26.0f - Shiver));
 		return;
 	}
 
@@ -162,18 +162,20 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		}
 	}
 
-	// 2D 顶视耳朵摇晃动画（在 XY 平面上清晰可见！）
+	// 2D 纸片立牌兔耳动画（绕 Roll / 平面内左右软萌摇晃，打瞌睡时垂耳！）
 	if (bIsSleepy || bBlanketTucked)
 	{
-		const float Nod = FMath::Sin(HopAnimTime * 1.6f) * 6.0f;
-		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, -35.0f + Nod, 0.0f));
-		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 35.0f - Nod, 0.0f));
+		const float Nod = FMath::Sin(HopAnimTime * 1.6f) * 8.0f;
+		HeadMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 8.0f + Nod * 0.5f));
+		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -42.0f + Nod));
+		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 42.0f - Nod));
 	}
 	else
 	{
-		const float EarWave = FMath::Sin(HopAnimTime * 3.4f) * 8.0f;
-		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, -15.0f + EarWave, 0.0f));
-		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 15.0f - EarWave, 0.0f));
+		HeadMesh->SetRelativeRotation(FRotator::ZeroRotator);
+		const float EarWave = FMath::Sin(HopAnimTime * 3.4f) * 10.0f;
+		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -12.0f + EarWave));
+		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 12.0f - EarWave));
 	}
 
 	IdleChatterTimer -= DeltaTime;
@@ -724,23 +726,23 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 		break;
 	}
 
-	// 2D 顶视扁平造型：不同成长阶段清晰长大 + 换装颜色变化！
-	BodyMesh->SetRelativeLocation(FVector(0.0f, 28.0f * ScaleMul, 32.0f));
-	BodyMesh->SetRelativeScale3D(FVector(0.95f * ScaleMul, 0.85f * ScaleMul, 0.05f));
+	// 48° 2D 纸片立牌造型：幼兔期娇小到玩家腰际，少女期长到与玩家并肩，身高成长一目了然！
+	BodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 42.0f * ScaleMul));
+	BodyMesh->SetRelativeScale3D(FVector(0.62f * ScaleMul, 0.08f, 0.84f * ScaleMul));
 
-	HeadMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 36.0f));
-	HeadMesh->SetRelativeScale3D(FVector(0.88f * ScaleMul, 0.88f * ScaleMul, 0.05f));
+	HeadMesh->SetRelativeLocation(FVector(0.0f, 4.0f, 102.0f * ScaleMul));
+	HeadMesh->SetRelativeScale3D(FVector(0.64f * ScaleMul, 0.08f, 0.62f * ScaleMul));
 
-	BlanketMesh->SetRelativeLocation(FVector(0.0f, 22.0f * ScaleMul, 39.0f));
-	BlanketMesh->SetRelativeScale3D(FVector(1.18f * ScaleMul, 1.02f * ScaleMul, 0.05f));
+	BlanketMesh->SetRelativeLocation(FVector(0.0f, 8.0f, 40.0f * ScaleMul));
+	BlanketMesh->SetRelativeScale3D(FVector(0.84f * ScaleMul, 0.08f, 0.72f * ScaleMul));
 
-	// 2D 顶视里向屏幕上方 (-Y) 竖起的超萌两只长兔耳！
-	const float EarLen = (GrowthStage == ERabbitGrowthStage::BabyRabbit || GrowthStage == ERabbitGrowthStage::NotFound) ? 1.15f : 0.95f;
-	LeftEarMesh->SetRelativeLocation(FVector(-24.0f, -64.0f, 3.0f));
-	LeftEarMesh->SetRelativeScale3D(FVector(0.28f, EarLen, 0.05f));
+	// 高高竖向天空的两只超萌 2D 长兔耳！
+	const float EarLen = (GrowthStage == ERabbitGrowthStage::BabyRabbit || GrowthStage == ERabbitGrowthStage::NotFound) ? 1.15f : 0.92f;
+	LeftEarMesh->SetRelativeLocation(FVector(-22.0f, 0.0f, 68.0f));
+	LeftEarMesh->SetRelativeScale3D(FVector(0.24f, 0.08f, EarLen));
 
-	RightEarMesh->SetRelativeLocation(FVector(24.0f, -64.0f, 3.0f));
-	RightEarMesh->SetRelativeScale3D(FVector(0.28f, EarLen, 0.05f));
+	RightEarMesh->SetRelativeLocation(FVector(22.0f, 0.0f, 68.0f));
+	RightEarMesh->SetRelativeScale3D(FVector(0.24f, 0.08f, EarLen));
 
 	if (BodyMatInst)
 	{
@@ -763,23 +765,23 @@ void AMoonRabbitCompanion::RefreshAccessoryVisual()
 	{
 	case ERabbitAccessory::ReimuRibbon:
 		AccColor = FLinearColor(0.92f, 0.18f, 0.22f, 1.0f);
-		AccessoryMesh->SetRelativeLocation(FVector(0.0f, -38.0f, 6.0f));
-		AccessoryMesh->SetRelativeScale3D(FVector(0.75f, 0.28f, 0.06f));
+		AccessoryMesh->SetRelativeLocation(FVector(0.0f, 6.0f, 44.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.82f, 0.08f, 0.28f));
 		break;
 	case ERabbitAccessory::MarisaStarClip:
 		AccColor = FLinearColor(1.0f, 0.86f, 0.22f, 1.0f);
-		AccessoryMesh->SetRelativeLocation(FVector(34.0f, -34.0f, 6.0f));
-		AccessoryMesh->SetRelativeScale3D(FVector(0.36f, 0.36f, 0.06f));
+		AccessoryMesh->SetRelativeLocation(FVector(32.0f, 6.0f, 32.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.36f, 0.08f, 0.36f));
 		break;
 	case ERabbitAccessory::ReisenEarpiece:
 		AccColor = FLinearColor(0.76f, 0.44f, 0.98f, 1.0f);
-		AccessoryMesh->SetRelativeLocation(FVector(-38.0f, -12.0f, 6.0f));
-		AccessoryMesh->SetRelativeScale3D(FVector(0.26f, 0.48f, 0.06f));
+		AccessoryMesh->SetRelativeLocation(FVector(-34.0f, 6.0f, 16.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.24f, 0.08f, 0.48f));
 		break;
 	case ERabbitAccessory::HecatiaCrown:
 		AccColor = FLinearColor(0.28f, 0.72f, 0.98f, 1.0f);
-		AccessoryMesh->SetRelativeLocation(FVector(0.0f, -22.0f, 6.0f));
-		AccessoryMesh->SetRelativeScale3D(FVector(0.56f, 0.32f, 0.06f));
+		AccessoryMesh->SetRelativeLocation(FVector(0.0f, 6.0f, 52.0f));
+		AccessoryMesh->SetRelativeScale3D(FVector(0.58f, 0.08f, 0.28f));
 		break;
 	default:
 		break;

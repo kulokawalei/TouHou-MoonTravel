@@ -18,11 +18,13 @@ void UTerminatorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	CurrentCycle = 1;
-	TerminatorCenterX = 1200.0f;
+	TerminatorMoveSpeed = (MoonDayDurationSeconds > 1.0f) ? (LoopLength / MoonDayDurationSeconds) : 50.0f;
+	// 开局让玩家刚好位于宜居带偏前 1/3 处，第一时间拥有超过 1 分半钟的从容收集与整备窗口！
+	TerminatorCenterX = 0.0f;
 
 	AddJournalEntry(
-		FText::FromString(TEXT("启程 · 追逐流动的晨昏线")),
-		FText::FromString(TEXT("月球白昼 +120°C，黑夜 -180°C，唯有那条一直在缓慢东移的晨昏线宜居带温和如春。车子还没有装恒温护盾，得紧跟着宜居带一路拾荒回家！"))
+		FText::FromString(TEXT("启程 · 追逐流动的月球日晨昏线")),
+		FText::FromString(TEXT("月球一天漫长而寂静，我们追着每圈 12 分钟的晨昏线宜居带缓缓东行。车子还没装恒温护盾，正好趁宜居带掠过时收集废品、把家建起来！"))
 	);
 }
 
@@ -35,7 +37,9 @@ void UTerminatorSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
-	// 晨昏线始终自主匀速沿 +X 环月推进！
+	TerminatorMoveSpeed = (MoonDayDurationSeconds > 1.0f) ? (LoopLength / MoonDayDurationSeconds) : 50.0f;
+
+	// 晨昏线始终自主匀速沿 +X 环月推进（每 12 分钟绕月球正好 1 整天！）
 	TerminatorCenterX += TerminatorMoveSpeed * DeltaTime;
 	if (TerminatorCenterX >= LoopLength)
 	{
@@ -348,6 +352,26 @@ float UTerminatorSubsystem::EvaluateTemperatureAtLocation(const FVector& WorldLo
 		return FMath::Lerp(ComfortableTempC, DayExtremeTempC, AlphaX);
 	}
 	return FMath::Lerp(ComfortableTempC, NightExtremeTempC, AlphaX);
+}
+
+FString UTerminatorSubsystem::GetMoonDayClockText() const
+{
+	const float Progress = GetLoopProgress(TerminatorCenterX);
+	const int32 TotalMinutes = FMath::FloorToInt(Progress * 24.0f * 60.0f) % (24 * 60);
+	const int32 Hours = TotalMinutes / 60;
+	const int32 Mins = TotalMinutes % 60;
+	return FString::Printf(TEXT("%02d:%02d"), Hours, Mins);
+}
+
+float UTerminatorSubsystem::GetRemainingSecondsBeforeNight(float WorldX) const
+{
+	const float DeltaX = GetWrappedSignedDeltaX(WorldX, TerminatorCenterX);
+	const float DistToNightEdge = DeltaX + TerminatorSafeHalfWidthX; // >0 表示还在黑夜线前方
+	if (TerminatorMoveSpeed <= KINDA_SMALL_NUMBER)
+	{
+		return 999.0f;
+	}
+	return DistToNightEdge / TerminatorMoveSpeed;
 }
 
 EMoonLoopSegment UTerminatorSubsystem::GetSegmentAtX(float WorldX) const

@@ -32,13 +32,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	EVehicleDriveMode DriveMode = EVehicleDriveMode::Stopped;
 
-	/** 慢速伴行速度 (cm/s) —— 与晨昏线自然移速同步，方便下车从容拾荒 */
+	/** 慢速伴行速度 (cm/s) —— 与 12 分钟月球日晨昏线 (50 cm/s) 1:1 完美同速！ */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
-	float SlowFollowSpeed = 140.0f;
+	float SlowFollowSpeed = 50.0f;
 
-	/** 正常巡航速度 (cm/s) —— 可迅速追上移动中的晨昏线 */
+	/** 正常巡航速度 (cm/s) —— 可迅速追上移动中的晨昏线或超前停在宜居带前缘慢慢收集 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
-	float CruiseSpeed = 680.0f;
+	float CruiseSpeed = 540.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	float ManualThrottleInput = 0.0f;
@@ -164,6 +164,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> WindChimeCharm2D;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> FrontWheel2D;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UStaticMeshComponent> RearWheel2D;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> ThermalRing2D;

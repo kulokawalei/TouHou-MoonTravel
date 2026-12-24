@@ -13,12 +13,13 @@ AMoonScrapPickup::AMoonScrapPickup()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	SetRootComponent(RootScene);
 
-	// 纯 2D 扁平菱形拾荒物占位图块（无 3D 阴影，旋转呼吸极醒目！）
+	// 48° 俯斜镜头下竖立的 2D 发光菱形纸片拾荒物，上下轻轻悬浮呼吸！
 	VisualMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("VisualMesh"));
 	VisualMesh->SetupAttachment(RootScene);
 	VisualMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	VisualMesh->SetCastShadow(false);
-	VisualMesh->SetRelativeScale3D(FVector(0.75f, 0.75f, 0.05f));
+	VisualMesh->SetRelativeScale3D(FVector(0.68f, 0.08f, 0.68f));
+	VisualMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 45.0f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (CubeMesh.Succeeded())
@@ -40,7 +41,7 @@ AMoonScrapPickup::AMoonScrapPickup()
 void AMoonScrapPickup::BeginPlay()
 {
 	Super::BeginPlay();
-	BaseZ = 18.0f;
+	BaseZ = 58.0f;
 	FloatTime = FMath::FRandRange(0.0f, 6.28f);
 	RefreshVisualColor();
 }
@@ -51,11 +52,14 @@ void AMoonScrapPickup::Tick(float DeltaTime)
 
 	if (bCollected) return;
 
-	FloatTime += DeltaTime * 3.0f;
-	const float Pulse = 1.0f + 0.14f * FMath::Sin(FloatTime);
-	const float BaseSize = (Category == EScrapCategory::BasicAlloy) ? 0.72f : 0.88f;
-	VisualMesh->SetRelativeScale3D(FVector(BaseSize * Pulse, BaseSize * Pulse, 0.05f));
-	VisualMesh->AddLocalRotation(FRotator(0.0f, 55.0f * DeltaTime, 0.0f));
+	FloatTime += DeltaTime * 2.8f;
+	FVector Loc = GetActorLocation();
+	Loc.Z = BaseZ + FMath::Sin(FloatTime) * 14.0f;
+	SetActorLocation(Loc);
+
+	const float Pulse = 1.0f + 0.10f * FMath::Cos(FloatTime);
+	const float BaseSize = (Category == EScrapCategory::BasicAlloy) ? 0.64f : 0.78f;
+	VisualMesh->SetRelativeScale3D(FVector(BaseSize * Pulse, 0.08f, BaseSize * Pulse));
 }
 
 void AMoonScrapPickup::ConfigureScrap(EScrapCategory InCategory, const FText& InName, const FText& InComment, int32 InQuantity)

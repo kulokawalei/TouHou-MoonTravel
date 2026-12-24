@@ -99,7 +99,7 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 	if (GapRift2D)
 	{
 		const float Pulse = 1.0f + 0.14f * FMath::Sin(RiftAnimTime * 2.5f);
-		GapRift2D->SetWorldScale3D(FVector(12.0f * Pulse, 2.2f * Pulse, 0.04f));
+		GapRift2D->SetWorldScale3D(FVector(12.0f * Pulse, 0.14f, 2.6f * Pulse));
 	}
 
 	// ---- 实时同步自主持续移动的 2D 晨昏线三色带（极寒黑夜 | 温暖宜居带 | 灼热白昼）----
@@ -132,8 +132,7 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 		const float RoverX = Rover->GetActorLocation().X;
 		if (BlueEarth2D)
 		{
-			// 2D 顶部漆黑宇宙区悬着一颗柔和蓝地球占位图标
-			BlueEarth2D->SetWorldLocation(FVector(RoverX + 420.0f, -(Sub->MapHalfWidthY + 780.0f), 12.0f));
+			BlueEarth2D->SetWorldLocation(FVector(RoverX + 420.0f, -(Sub->MapHalfWidthY + 860.0f), 620.0f));
 		}
 
 		const EMoonLoopSegment Seg = Sub->GetSegmentAtX(RoverX);
@@ -204,9 +203,9 @@ UStaticMeshComponent* AMoonLoopDirector::AddFlatCircle2D(const FName& Name, cons
 void AMoonLoopDirector::BuildMoonSurfaceAndLines()
 {
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
-	const float LoopLen = Sub ? Sub->LoopLength : 25000.0f;
+	const float LoopLen = Sub ? Sub->LoopLength : 36000.0f;
 	const float HalfY = Sub ? Sub->MapHalfWidthY : 2400.0f;
-	const float SafeHalf = Sub ? Sub->TerminatorSafeHalfWidthX : 2600.0f;
+	const float SafeHalf = Sub ? Sub->TerminatorSafeHalfWidthX : 3600.0f;
 
 	const float TotalLenX = LoopLen + 8000.0f;
 	const float CenterX = LoopLen * 0.5f;
@@ -282,34 +281,35 @@ void AMoonLoopDirector::BuildMoonSurfaceAndLines()
 		FVector(0.60f, (HalfY * 2.0f) / 100.0f, 0.04f),
 		FLinearColor(1.0f, 0.84f, 0.30f, 1.0f));
 
-	// 6. 玉兔捣药场遗迹 2D 扁平地标（白玉柱圆点列 + 巨型圆石臼）
+	// 6. 玉兔捣药场遗迹 2D 立牌白玉柱列 + 巨型圆石臼（按 360m 跑道舒展排布）
 	for (int32 p = 0; p < 5; ++p)
 	{
-		AddFlatCircle2D(*FString::Printf(TEXT("JadePillar2D_%d"), p),
-			FVector(6100.0f + p * 820.0f, -1080.0f, 11.0f),
-			FVector(1.3f, 1.3f, 0.04f),
-			FLinearColor(0.88f, 0.86f, 0.96f, 1.0f));
+		AddFlatRect2D(*FString::Printf(TEXT("JadePillar2D_%d"), p),
+			FVector(8600.0f + p * 1150.0f, -1080.0f, 165.0f),
+			FVector(0.75f, 0.10f, 3.3f),
+			FLinearColor(0.90f, 0.88f, 0.96f, 1.0f));
 	}
-	AddFlatCircle2D(TEXT("GiantJadeMortar2D"), FVector(7350.0f, 980.0f, 11.0f), FVector(3.2f, 3.2f, 0.04f), FLinearColor(0.92f, 0.86f, 0.72f, 1.0f));
+	AddFlatRect2D(TEXT("GiantJadeMortar2D"), FVector(10600.0f, 980.0f, 115.0f), FVector(2.8f, 0.12f, 2.3f), FLinearColor(0.92f, 0.86f, 0.72f, 1.0f));
 
-	// 7. 隙间漂流带 2D 紫黑隙间裂缝贴片
+	// 7. 隙间漂流带 2D 立牌紫黑隙间裂缝（高悬在北侧空中脉动！）
 	GapRift2D = AddFlatRect2D(TEXT("YukariGapRift2D"),
-		FVector(13200.0f, -1450.0f, 12.0f),
-		FVector(12.0f, 2.2f, 0.04f),
+		FVector(19000.0f, -1450.0f, 460.0f),
+		FVector(12.0f, 0.14f, 2.6f),
 		FLinearColor(0.62f, 0.18f, 0.82f, 1.0f));
 
-	// 8. 2D 顶视上缘漆黑宇宙中的蓝色地球图标
+	// 8. 48° 俯斜镜头上缘漆黑宇宙天幕中竖立的巨大蓝色地球 2D 纸片！
 	BlueEarth2D = AddFlatCircle2D(TEXT("BlueEarth2D"),
-		FVector(1200.0f, -(HalfY + 780.0f), 12.0f),
-		FVector(10.5f, 10.5f, 0.04f),
+		FVector(1200.0f, -(HalfY + 860.0f), 620.0f),
+		FVector(11.5f, 0.14f, 11.5f),
 		FLinearColor(0.22f, 0.58f, 0.98f, 1.0f));
+	BlueEarth2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
 
-	// 9. 纯垂直平光（无 3D 斜向阴影，保证 2D 扁平占位美术色彩清晰纯正）
+	// 9. 顺着 48° 镜头方向斜照的柔和无阴影平光，确保地面与所有 2D 立牌正面均匀明亮！
 	Flat2DLight = NewObject<UDirectionalLightComponent>(this, TEXT("Flat2DLight"));
 	Flat2DLight->SetupAttachment(RootScene);
-	Flat2DLight->SetWorldRotation(FRotator(-90.0f, 0.0f, 0.0f));
-	Flat2DLight->SetLightColor(FLinearColor(1.0f, 0.98f, 0.96f));
-	Flat2DLight->SetIntensity(3.2f);
+	Flat2DLight->SetWorldRotation(FRotator(-55.0f, -90.0f, 0.0f));
+	Flat2DLight->SetLightColor(FLinearColor(1.0f, 0.98f, 0.95f));
+	Flat2DLight->SetIntensity(3.4f);
 	Flat2DLight->SetCastShadows(false);
 	Flat2DLight->RegisterComponent();
 }
@@ -323,18 +323,18 @@ void AMoonLoopDirector::SpawnCoreActors()
 	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(780.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
 	GetWorld()->SpawnActor<AMoonRabbitCompanion>(AMoonRabbitCompanion::StaticClass(), FVector(2150.0f, 520.0f, 0.0f), FRotator::ZeroRotator, Params);
 
-	// 静海旧港小月兔身边的 2D 废墟块标记
+	// 静海旧港小月兔身边的 2D 立牌废墟柱
 	AddFlatRect2D(TEXT("RabbitFindRuins2D"),
-		FVector(2260.0f, 640.0f, 12.0f),
-		FVector(1.4f, 1.4f, 0.04f),
+		FVector(2340.0f, 520.0f, 95.0f),
+		FVector(1.3f, 0.10f, 1.9f),
 		FLinearColor(0.84f, 0.80f, 0.90f, 1.0f));
 
-	if (ATouhouEncounterActor* DangoStall = GetWorld()->SpawnActor<ATouhouEncounterActor>(ATouhouEncounterActor::StaticClass(), FVector(8600.0f, -520.0f, 0.0f), FRotator::ZeroRotator, Params))
+	if (ATouhouEncounterActor* DangoStall = GetWorld()->SpawnActor<ATouhouEncounterActor>(ATouhouEncounterActor::StaticClass(), FVector(12400.0f, -520.0f, 0.0f), FRotator::ZeroRotator, Params))
 	{
 		DangoStall->SetupEncounter(ETouhouEncounterKind::RingoSeiranDangoStall);
 	}
 
-	if (ATouhouEncounterActor* SecretClub = GetWorld()->SpawnActor<ATouhouEncounterActor>(ATouhouEncounterActor::StaticClass(), FVector(18300.0f, -540.0f, 0.0f), FRotator::ZeroRotator, Params))
+	if (ATouhouEncounterActor* SecretClub = GetWorld()->SpawnActor<ATouhouEncounterActor>(ATouhouEncounterActor::StaticClass(), FVector(26200.0f, -540.0f, 0.0f), FRotator::ZeroRotator, Params))
 	{
 		SecretClub->SetupEncounter(ETouhouEncounterKind::SecretSealingClub);
 	}
@@ -383,18 +383,20 @@ void AMoonLoopDirector::SpawnSegmentScrapsAndLandmarks()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
+	// 按 360m 跑道等比延展 5 大路段的拾荒物与环形山（每段充裕分布）
 	for (const FScrapSeed& S : Seeds)
 	{
-		if (AMoonScrapPickup* Pickup = GetWorld()->SpawnActor<AMoonScrapPickup>(AMoonScrapPickup::StaticClass(), FVector(S.X, S.Y, 18.0f), FRotator::ZeroRotator, Params))
+		const float ScaledX = S.X * 1.44f;
+		if (AMoonScrapPickup* Pickup = GetWorld()->SpawnActor<AMoonScrapPickup>(AMoonScrapPickup::StaticClass(), FVector(ScaledX, S.Y, 55.0f), FRotator::ZeroRotator, Params))
 		{
 			Pickup->ConfigureScrap(S.Cat, FText::FromString(S.Name), FText::FromString(S.Comment), S.Qty);
 		}
 	}
 
-	// 2D 扁平环形山圆坑占位装饰（增强横版卷轴移动参照感！）
-	for (int32 i = 0; i < 46; ++i)
+	// 2D 扁平环形山圆坑占位装饰（铺满整条 360m 月面）
+	for (int32 i = 0; i < 64; ++i)
 	{
-		const float CraterX = 500.0f + i * 530.0f;
+		const float CraterX = 500.0f + i * 550.0f;
 		const float SideSign = (i % 2 == 0) ? 1.0f : -1.0f;
 		const float CraterY = SideSign * FMath::FRandRange(340.0f, 2100.0f);
 		const float CraterScale = FMath::FRandRange(0.95f, 2.3f);

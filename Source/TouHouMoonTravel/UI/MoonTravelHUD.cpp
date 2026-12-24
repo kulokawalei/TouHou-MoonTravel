@@ -701,27 +701,31 @@ public:
 			ThermalEdgeOverlay->SetVisibility(EVisibility::Collapsed);
 		}
 
-		// ---- 1. 顶部环月晨昏线进度条（同时标明移动中的晨昏线中心位置与玩家相对方位！）----
+		// ---- 1. 顶部环月晨昏线进度条 + 月球日时钟 (00:00~24:00) + 黑夜逼近余量 ----
 		const float RefX = Rover ? Rover->GetActorLocation().X : Player->GetActorLocation().X;
 		const float Progress = Sub->GetLoopProgress(RefX);
-		const float TermProgress = Sub->GetLoopProgress(Sub->TerminatorCenterX);
 		const float SignedDelta = Sub->GetWrappedSignedDeltaX(Player->GetActorLocation().X, Sub->TerminatorCenterX);
-		FString BandHint = TEXT("位于宜居带内 ✓");
+		const float SecToNight = Sub->GetRemainingSecondsBeforeNight(Player->GetActorLocation().X);
+		FString BandHint;
 		if (SignedDelta < -Sub->TerminatorSafeHalfWidthX)
 		{
-			BandHint = FString::Printf(TEXT("落后晨昏线 %.0fm · 快向右追!"), (-SignedDelta - Sub->TerminatorSafeHalfWidthX) / 100.0f);
+			BandHint = FString::Printf(TEXT("已落入黑夜 %.0fm · 快向右追!"), (-SignedDelta - Sub->TerminatorSafeHalfWidthX) / 100.0f);
 		}
 		else if (SignedDelta > Sub->TerminatorSafeHalfWidthX)
 		{
 			BandHint = FString::Printf(TEXT("冲进白昼区 %.0fm · 稍等晨昏线!"), (SignedDelta - Sub->TerminatorSafeHalfWidthX) / 100.0f);
 		}
+		else
+		{
+			BandHint = FString::Printf(TEXT("宜居带内 ✓ (原地距黑夜 %.0fs)"), FMath::Max(0.0f, SecToNight));
+		}
 
 		const FString SegName = MoonTravelText::GetSegmentDisplayName(Sub->GetSegmentAtX(RefX)).ToString();
-		const FString HomeTitle = Dome ? Dome->GetCurrentHomeTitle().ToString() : TEXT("月面避难所");
+		const FString MoonClock = Sub->GetMoonDayClockText();
 
 		TopLoopText->SetText(FText::FromString(FString::Printf(
-			TEXT("第%d圈 | %s | 车 %.0f%% · 移动晨昏线 %.0f%% [%s] | %s"),
-			Sub->CurrentCycle, *SegName, Progress * 100.0f, TermProgress * 100.0f, *BandHint, *HomeTitle)));
+			TEXT("月球第%d日 %s | %s | 进度 %.0f%% | %s"),
+			Sub->CurrentCycle, *MoonClock, *SegName, Progress * 100.0f, *BandHint)));
 		LoopProgressBar->SetPercent(Progress);
 
 		// ---- 2. 左上角温度与载具状态 ----

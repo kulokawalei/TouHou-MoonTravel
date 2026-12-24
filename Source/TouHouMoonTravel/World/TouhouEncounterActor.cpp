@@ -67,10 +67,10 @@ void ATouhouEncounterActor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	AnimTime += DeltaTime;
 
-	// 2D 顶视左右轻轻呼吸移动，体现灵动感
-	const float Bob = FMath::Sin(AnimTime * 2.5f) * 10.0f;
-	CharAMesh->SetRelativeLocation(FVector(-75.0f, 55.0f + Bob, 22.0f));
-	CharBMesh->SetRelativeLocation(FVector(75.0f, 55.0f - Bob, 22.0f));
+	// 48° 2D 纸片立牌轻轻上下呼吸蹦跳
+	const float Bob = FMath::Abs(FMath::Sin(AnimTime * 2.6f)) * 14.0f;
+	CharAMesh->SetRelativeLocation(FVector(-75.0f, 45.0f, 75.0f + Bob));
+	CharBMesh->SetRelativeLocation(FVector(75.0f, 45.0f, 75.0f + (14.0f - Bob)));
 }
 
 void ATouhouEncounterActor::SetupEncounter(ETouhouEncounterKind InKind)
@@ -146,13 +146,13 @@ void ATouhouEncounterActor::BuildVisuals()
 {
 	if (EncounterKind == ETouhouEncounterKind::RingoSeiranDangoStall)
 	{
-		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 15.0f));
-		StallBaseMesh->SetRelativeScale3D(FVector(3.4f, 1.8f, 0.05f));
-		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 19.0f));
-		StallRoofMesh->SetRelativeScale3D(FVector(2.8f, 1.1f, 0.05f));
+		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -55.0f, 80.0f));
+		StallBaseMesh->SetRelativeScale3D(FVector(3.2f, 0.14f, 1.6f));
+		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -45.0f, 195.0f));
+		StallRoofMesh->SetRelativeScale3D(FVector(3.8f, 0.16f, 0.45f));
 
-		CharAMesh->SetRelativeScale3D(FVector(0.92f, 0.92f, 0.05f));
-		CharBMesh->SetRelativeScale3D(FVector(0.92f, 0.92f, 0.05f));
+		CharAMesh->SetRelativeScale3D(FVector(0.62f, 0.10f, 1.45f));
+		CharBMesh->SetRelativeScale3D(FVector(0.62f, 0.10f, 1.45f));
 
 		if (auto* M1 = StallBaseMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.86f, 0.54f, 0.26f, 1.0f));
 		if (auto* M2 = StallRoofMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.85f, 0.36f, 1.0f));
@@ -161,13 +161,13 @@ void ATouhouEncounterActor::BuildVisuals()
 	}
 	else
 	{
-		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 15.0f));
-		StallBaseMesh->SetRelativeScale3D(FVector(3.2f, 2.4f, 0.05f));
-		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 19.0f));
-		StallRoofMesh->SetRelativeScale3D(FVector(1.2f, 1.2f, 0.05f));
+		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -65.0f, 55.0f));
+		StallBaseMesh->SetRelativeScale3D(FVector(3.2f, 0.14f, 1.1f));
+		StallRoofMesh->SetRelativeLocation(FVector(0.0f, -55.0f, 200.0f));
+		StallRoofMesh->SetRelativeScale3D(FVector(0.45f, 0.14f, 2.5f));
 
-		CharAMesh->SetRelativeScale3D(FVector(0.88f, 0.88f, 0.05f));
-		CharBMesh->SetRelativeScale3D(FVector(0.88f, 0.88f, 0.05f));
+		CharAMesh->SetRelativeScale3D(FVector(0.58f, 0.10f, 1.55f));
+		CharBMesh->SetRelativeScale3D(FVector(0.58f, 0.10f, 1.50f));
 
 		if (auto* M1 = StallBaseMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.28f, 0.25f, 0.48f, 1.0f));
 		if (auto* M2 = StallRoofMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.65f, 0.72f, 0.98f, 1.0f));

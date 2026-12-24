@@ -23,20 +23,20 @@ AHomeDomeBase::AHomeDomeBase()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
-	// 纯 2D 顶视扁平家园基地占位布局（主穹顶圆盘 + 右侧樱粉女儿卧室 + 左侧翠绿温室 + 上方暖木观景茶室）
+	// 48° 2D 纸片立牌温馨家园：暖黄弧形主穹顶 + 右侧樱粉女儿卧室 + 左侧翠绿发光温室 + 后方暖木观景茶室
 	MainDomeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MainDomeMesh"));
 	MainDomeMesh->SetupAttachment(RootScene);
-	MainDomeMesh->SetRelativeLocation(FVector(0.0f, -520.0f, 14.0f));
-	MainDomeMesh->SetRelativeScale3D(FVector(6.8f, 6.8f, 0.06f));
+	MainDomeMesh->SetRelativeLocation(FVector(0.0f, -520.0f, 190.0f));
+	MainDomeMesh->SetRelativeScale3D(FVector(6.4f, 0.16f, 3.8f));
 	MainDomeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	MainDomeMesh->SetCastShadow(false);
-	if (CylFinder.Succeeded()) MainDomeMesh->SetStaticMesh(CylFinder.Object);
+	if (CubeFinder.Succeeded()) MainDomeMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) MainDomeMesh->SetMaterial(0, MatFinder.Object);
 
 	RabbitBedroomMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RabbitBedroomMesh"));
 	RabbitBedroomMesh->SetupAttachment(RootScene);
-	RabbitBedroomMesh->SetRelativeLocation(FVector(460.0f, -540.0f, 16.0f));
-	RabbitBedroomMesh->SetRelativeScale3D(FVector(3.2f, 2.8f, 0.06f));
+	RabbitBedroomMesh->SetRelativeLocation(FVector(490.0f, -500.0f, 145.0f));
+	RabbitBedroomMesh->SetRelativeScale3D(FVector(3.0f, 0.14f, 2.9f));
 	RabbitBedroomMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	RabbitBedroomMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) RabbitBedroomMesh->SetStaticMesh(CubeFinder.Object);
@@ -44,17 +44,17 @@ AHomeDomeBase::AHomeDomeBase()
 
 	GreenhouseMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GreenhouseMesh"));
 	GreenhouseMesh->SetupAttachment(RootScene);
-	GreenhouseMesh->SetRelativeLocation(FVector(-460.0f, -540.0f, 16.0f));
-	GreenhouseMesh->SetRelativeScale3D(FVector(3.4f, 3.4f, 0.06f));
+	GreenhouseMesh->SetRelativeLocation(FVector(-490.0f, -500.0f, 135.0f));
+	GreenhouseMesh->SetRelativeScale3D(FVector(3.2f, 0.14f, 2.7f));
 	GreenhouseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GreenhouseMesh->SetCastShadow(false);
-	if (CylFinder.Succeeded()) GreenhouseMesh->SetStaticMesh(CylFinder.Object);
+	if (CubeFinder.Succeeded()) GreenhouseMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) GreenhouseMesh->SetMaterial(0, MatFinder.Object);
 
 	TeaRoomMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeaRoomMesh"));
 	TeaRoomMesh->SetupAttachment(RootScene);
-	TeaRoomMesh->SetRelativeLocation(FVector(0.0f, -980.0f, 16.0f));
-	TeaRoomMesh->SetRelativeScale3D(FVector(4.6f, 2.6f, 0.06f));
+	TeaRoomMesh->SetRelativeLocation(FVector(0.0f, -740.0f, 260.0f));
+	TeaRoomMesh->SetRelativeScale3D(FVector(4.6f, 0.14f, 2.6f));
 	TeaRoomMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TeaRoomMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) TeaRoomMesh->SetStaticMesh(CubeFinder.Object);

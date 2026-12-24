@@ -29,61 +29,77 @@ AMoonTravelCharacter::AMoonTravelCharacter()
 	bUseControllerRotationYaw = false;
 	bUseControllerRotationRoll = false;
 
-	GetCharacterMovement()->bOrientRotationToMovement = true;
-	GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
+	// 2D 纸片立牌不随 3D 方向乱转，始终正面面向镜头，左右移动时做 2D 经典左右翻面！
+	GetCharacterMovement()->bOrientRotationToMovement = false;
 	GetCharacterMovement()->MaxWalkSpeed = 520.0f;
 	GetCharacterMovement()->GravityScale = 0.55f;
 
-	// 纯 2D 顶视正交相机：始终以玩家为中心，1:1 贴合概念图横版卷轴视角！
-	// Pitch = -90° 垂直向下俯视，Yaw = -90° 使屏幕右 = +X（载具路线 ->），屏幕上 = -Y，屏幕下 = +Y
+	// 方案 A 黄金镜头语言：正交 48° 俯斜镜头（拾荒 52° ↔ 上车巡航 44° ↔ 露营/沉浸 38° 动态呼吸过渡）
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 2200.0f;
-	CameraBoom->SetRelativeRotation(FRotator(-90.0f, -90.0f, 0.0f));
+	CameraBoom->TargetArmLength = 2600.0f;
+	CameraBoom->SetRelativeRotation(FRotator(-52.0f, -90.0f, 0.0f));
 	CameraBoom->bUsePawnControlRotation = false;
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
 	CameraBoom->bInheritRoll = false;
 	CameraBoom->bDoCollisionTest = false;
 	CameraBoom->bEnableCameraLag = true;
-	CameraBoom->CameraLagSpeed = 7.0f;
+	CameraBoom->CameraLagSpeed = 6.5f;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
 	FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
 	FollowCamera->bUsePawnControlRotation = false;
 	FollowCamera->ProjectionMode = ECameraProjectionMode::Orthographic;
 	FollowCamera->bAutoCalculateOrthoPlanes = false;
-	FollowCamera->OrthoWidth = 2800.0f;
+	FollowCamera->OrthoWidth = 2750.0f;
 	FollowCamera->OrthoNearClipPlane = 10.0f;
-	FollowCamera->OrthoFarClipPlane = 10000.0f;
+	FollowCamera->OrthoFarClipPlane = 14000.0f;
 
-	// 纯 2D 顶视占位美术：亮绿色圆点身体 + 金色圆形面罩 + 前方朝向小标（呼应概念图绿圈玩家！）
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 
+	// 2D 接地阴影圆片（让纸片立牌稳稳“踩”在月面上不漂浮）
+	GroundShadowMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GroundShadowMesh"));
+	GroundShadowMesh->SetupAttachment(RootComponent);
+	GroundShadowMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -84.0f));
+	GroundShadowMesh->SetRelativeScale3D(FVector(0.88f, 0.58f, 0.02f));
+	GroundShadowMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GroundShadowMesh->SetCastShadow(false);
+	if (CylFinder.Succeeded()) GroundShadowMesh->SetStaticMesh(CylFinder.Object);
+	if (MatFinder.Succeeded()) GroundShadowMesh->SetMaterial(0, MatFinder.Object);
+
+	// 2D 纸片立牌视觉根节点
+	PaperVisualRoot = CreateDefaultSubobject<USceneComponent>(TEXT("PaperVisualRoot"));
+	PaperVisualRoot->SetupAttachment(RootComponent);
+	PaperVisualRoot->SetRelativeLocation(FVector(0.0f, 0.0f, -84.0f));
+
+	// 竖立的亮绿宇航服纸片身体
 	SuitBodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SuitBodyMesh"));
-	SuitBodyMesh->SetupAttachment(RootComponent);
-	SuitBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, -52.0f));
-	SuitBodyMesh->SetRelativeScale3D(FVector(1.05f, 1.05f, 0.06f));
+	SuitBodyMesh->SetupAttachment(PaperVisualRoot);
+	SuitBodyMesh->SetRelativeLocation(FVector(0.0f, 0.0f, 52.0f));
+	SuitBodyMesh->SetRelativeScale3D(FVector(0.68f, 0.08f, 0.96f));
 	SuitBodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SuitBodyMesh->SetCastShadow(false);
-	if (CylFinder.Succeeded()) SuitBodyMesh->SetStaticMesh(CylFinder.Object);
+	if (CubeFinder.Succeeded()) SuitBodyMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) SuitBodyMesh->SetMaterial(0, MatFinder.Object);
 
+	// 顶部大金色宇航头盔面罩
 	HelmetMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HelmetMesh"));
-	HelmetMesh->SetupAttachment(RootComponent);
-	HelmetMesh->SetRelativeLocation(FVector(14.0f, 0.0f, -46.0f));
-	HelmetMesh->SetRelativeScale3D(FVector(0.58f, 0.58f, 0.06f));
+	HelmetMesh->SetupAttachment(PaperVisualRoot);
+	HelmetMesh->SetRelativeLocation(FVector(6.0f, 4.0f, 122.0f));
+	HelmetMesh->SetRelativeScale3D(FVector(0.72f, 0.08f, 0.68f));
 	HelmetMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HelmetMesh->SetCastShadow(false);
-	if (CylFinder.Succeeded()) HelmetMesh->SetStaticMesh(CylFinder.Object);
+	if (CubeFinder.Succeeded()) HelmetMesh->SetStaticMesh(CubeFinder.Object);
 	if (MatFinder.Succeeded()) HelmetMesh->SetMaterial(0, MatFinder.Object);
 
+	// 侧面白色氧气背包
 	BackpackMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BackpackMesh"));
-	BackpackMesh->SetupAttachment(RootComponent);
-	BackpackMesh->SetRelativeLocation(FVector(-42.0f, 0.0f, -49.0f));
-	BackpackMesh->SetRelativeScale3D(FVector(0.32f, 0.62f, 0.06f));
+	BackpackMesh->SetupAttachment(PaperVisualRoot);
+	BackpackMesh->SetRelativeLocation(FVector(-38.0f, -4.0f, 64.0f));
+	BackpackMesh->SetRelativeScale3D(FVector(0.28f, 0.08f, 0.66f));
 	BackpackMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BackpackMesh->SetCastShadow(false);
 	if (CubeFinder.Succeeded()) BackpackMesh->SetStaticMesh(CubeFinder.Object);
@@ -94,11 +110,12 @@ void AMoonTravelCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (auto* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0)) M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.30f, 0.88f, 0.42f, 1.0f)); // 概念图亮绿玩家圈
-	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))   M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.80f, 0.28f, 1.0f)); // 金色宇航面罩
-	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0)) M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.94f, 0.96f, 0.99f, 1.0f)); // 洁白氧气背包
+	if (auto* M0 = GroundShadowMesh->CreateAndSetMaterialInstanceDynamic(0)) M0->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.04f, 0.05f, 0.08f, 1.0f));
+	if (auto* M1 = SuitBodyMesh->CreateAndSetMaterialInstanceDynamic(0))     M1->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.30f, 0.88f, 0.44f, 1.0f));
+	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))       M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.80f, 0.28f, 1.0f));
+	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.94f, 0.96f, 0.99f, 1.0f));
 
-	ShowNotice(FText::FromString(TEXT("2D 月面晨昏线：宜居带一直在向右移动！带内可自由走动拾荒，车初始无温度带，按 [Q] 开启慢速伴行追随晨昏线吧~")), 9.0f);
+	ShowNotice(FText::FromString(TEXT("48° 2D 纸片月面晨昏线：每圈 = 12 分钟月球日！宜居带宽 72m 可从容拾荒，车初始无温度带，按 [Q] 慢速伴行同速追光~")), 9.5f);
 }
 
 void AMoonTravelCharacter::Tick(float DeltaTime)
@@ -113,9 +130,34 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
 
-	// 2D 正交视窗宽度动态平滑缩放（始终以玩家为中心）
-	const float DesiredOrthoWidth = bAmbientCruiseMode ? 4300.0f : (bInRover ? 3600.0f : 2750.0f);
-	FollowCamera->OrthoWidth = FMath::FInterpTo(FollowCamera->OrthoWidth, DesiredOrthoWidth, DeltaTime, 4.2f);
+	// 方案 A 导演级动态呼吸镜头：
+	// - 拾荒探索：-52° 清晰俯斜，看清上下白线与废墟
+	// - 上车巡航：-44° 公路电影构图，车体与小月兔车窗侧影极佳
+	// - 露营/沉浸陪伴：-38° 温柔低平视角，拉近陪伴感与蓝地球天幕
+	const bool bIntimateMood = bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
+	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -44.0f : -52.0f);
+	const float DesiredOrthoWidth = bAmbientCruiseMode ? 3600.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? 3350.0f : 2750.0f));
+
+	FRotator CurBoomRot = CameraBoom->GetRelativeRotation();
+	CurBoomRot.Pitch = FMath::FInterpTo(CurBoomRot.Pitch, DesiredPitch, DeltaTime, 3.2f);
+	CurBoomRot.Yaw = -90.0f;
+	CurBoomRot.Roll = 0.0f;
+	CameraBoom->SetRelativeRotation(CurBoomRot);
+	FollowCamera->OrthoWidth = FMath::FInterpTo(FollowCamera->OrthoWidth, DesiredOrthoWidth, DeltaTime, 3.6f);
+
+	// 2D 纸片走路轻快蹦跳 + 左右丝滑翻面动画
+	if (!bInRover)
+	{
+		const float MoveSpeed2D = GetVelocity().Size2D();
+		if (MoveSpeed2D > 20.0f) WalkBobTime += DeltaTime * 11.0f;
+		else WalkBobTime = 0.0f;
+
+		const float HopZ = FMath::Abs(FMath::Sin(WalkBobTime)) * 12.0f;
+		PaperVisualRoot->SetRelativeLocation(FVector(0.0f, 0.0f, -84.0f + HopZ));
+		const FVector CurScale = PaperVisualRoot->GetRelativeScale3D();
+		const float SmoothFlipX = FMath::FInterpTo(CurScale.X, FacingSignX, DeltaTime, 18.0f);
+		PaperVisualRoot->SetRelativeScale3D(FVector(FMath::IsNearlyZero(SmoothFlipX, 0.05f) ? FacingSignX * 0.05f : SmoothFlipX, 1.0f, 1.0f));
+	}
 
 	if (bInRover && Rover)
 	{
@@ -171,6 +213,7 @@ void AMoonTravelCharacter::ApplyPlanarMoveInput(float RightX, float UpNegY)
 
 	if (FMath::Abs(RightX) > KINDA_SMALL_NUMBER)
 	{
+		FacingSignX = (RightX > 0.0f) ? 1.0f : -1.0f;
 		AddMovementInput(FVector(1.0f, 0.0f, 0.0f), RightX);
 	}
 	if (FMath::Abs(UpNegY) > KINDA_SMALL_NUMBER)
