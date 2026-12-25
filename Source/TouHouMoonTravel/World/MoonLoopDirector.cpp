@@ -318,12 +318,12 @@ void AMoonLoopDirector::SpawnCoreActors()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	GetWorld()->SpawnActor<AHomeDomeBase>(AHomeDomeBase::StaticClass(), FVector(0.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
-	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(480.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
-	GetWorld()->SpawnActor<AMoonRabbitCompanion>(AMoonRabbitCompanion::StaticClass(), FVector(2150.0f, 520.0f, 0.0f), FRotator::ZeroRotator, Params);
+	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(820.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+	GetWorld()->SpawnActor<AMoonRabbitCompanion>(AMoonRabbitCompanion::StaticClass(), FVector(2550.0f, 520.0f, 0.0f), FRotator::ZeroRotator, Params);
 
 	// 静海旧港小月兔身边的 2D 立牌废墟柱
 	AddFlatRect2D(TEXT("RabbitFindRuins2D"),
-		FVector(2340.0f, 520.0f, 95.0f),
+		FVector(2740.0f, 520.0f, 95.0f),
 		FVector(1.3f, 0.10f, 1.9f),
 		FLinearColor(0.84f, 0.80f, 0.90f, 1.0f));
 

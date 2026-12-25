@@ -135,13 +135,11 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	// - 拾荒探索：-52° 清晰俯斜，看清上下白线与废墟
 	// - 上车巡航：-44° 公路电影构图，车体与小月兔车窗侧影极佳
 	// - 露营/沉浸陪伴：-38° 温柔低平视角，拉近陪伴感与蓝地球天幕
-	// 若挂接了多节拖挂车厢，上车展示娃娃屋剖面时稍微展宽视窗，让整列发光小火车尽收眼底！
-	const int32 TrailerCount = Rover ? ((Rover->bHasLivingTrailer ? 1 : 0) + (Rover->bHasGreenhouseTrailer ? 1 : 0)) : 0;
-	const float InRoverOrtho = 2850.0f + TrailerCount * 420.0f;
+	// 巨型双层履带陆行舰视野适配：上车切双层剖面时，优雅容纳整艘 14.5m 长、8.6m 高的方舟（含高耸天线与太阳能板）！
 	const bool bTitleView = (CurrentMenuMode == EMoonMenuMode::TitleScreen);
 	const bool bIntimateMood = bTitleView || bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
-	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -41.0f : -52.0f);
-	const float DesiredOrthoWidth = bTitleView ? 3050.0f : (bAmbientCruiseMode ? (3450.0f + TrailerCount * 350.0f) : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? InRoverOrtho : 2750.0f)));
+	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -40.0f : -50.0f);
+	const float DesiredOrthoWidth = bTitleView ? 3600.0f : (bAmbientCruiseMode ? 4050.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2350.0f : (bInRover ? 3750.0f : 3100.0f)));
 
 	FRotator CurBoomRot = CameraBoom->GetRelativeRotation();
 	CurBoomRot.Pitch = FMath::FInterpTo(CurBoomRot.Pitch, DesiredPitch, DeltaTime, 3.2f);
@@ -166,7 +164,8 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 
 	if (bInRover && Rover)
 	{
-		SetActorLocation(Rover->GetActorLocation() + FVector(0.0f, 0.0f, 120.0f));
+		// 上车后相机锚定在陆行舰中心略靠上位置，完整展示 1F/2F 双层剖面与顶部太阳能板、天线阵列！
+		SetActorLocation(Rover->GetActorLocation() + FVector(0.0f, 0.0f, 320.0f));
 	}
 	else if (Sub)
 	{
@@ -369,12 +368,12 @@ void AMoonTravelCharacter::UpdateContextPrompt()
 		}
 	}
 
-	// 5. 月球车上车
+	// 5. 陆行舰登车检测（靠近人员梯或舰体周边均可按 [E] 登舰）
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
-		if (FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 380.0f)
+		if (FVector::Dist2D(MyLoc, Rover->GetLadderWorldLocation()) <= 420.0f || FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 680.0f)
 		{
-			ContextInteractPrompt = FText::FromString(TEXT("[E] 回到温暖的月球车内"));
+			ContextInteractPrompt = FText::FromString(TEXT("[E] 顺着人员梯登上双层月面陆行舰"));
 			return;
 		}
 	}
@@ -502,10 +501,10 @@ void AMoonTravelCharacter::PrimaryInteract()
 		}
 	}
 
-	// 5. 靠近月球车则上车
+	// 5. 靠近陆行舰人员梯或舰体周边则登舰
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
-		if (FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 380.0f)
+		if (FVector::Dist2D(MyLoc, Rover->GetLadderWorldLocation()) <= 420.0f || FVector::Dist2D(MyLoc, Rover->GetActorLocation()) <= 680.0f)
 		{
 			ToggleEnterExitRover();
 			return;
@@ -1110,23 +1109,23 @@ void AMoonTravelCharacter::CraftAndAttachTrailer(int32 TrailerIndex)
 	{
 		if (Rover->bHasLivingTrailer)
 		{
-			ShowNotice(FText::FromString(TEXT("【1 号温馨生活起居车厢】已经稳稳挂在车尾啦！")), 4.0f);
+			ShowNotice(FText::FromString(TEXT("2F 中段【女儿樱粉成长卧室 & 照片墙】已经装修好啦！")), 4.0f);
 			return;
 		}
 		if (!Inventory.Spend(4, 1, 1))
 		{
-			ShowNotice(FText::FromString(TEXT("物资不足！加挂【1 号生活起居车厢】需要 合金x4、月都遗物x1、幻想乡漂流物x1（或家园升 Lv.2 免费获赠）！")), 5.5f);
+			ShowNotice(FText::FromString(TEXT("物资不足！装修 2F【女儿樱粉卧室 & 照片墙】需要 合金x4、月都遗物x1、幻想乡漂流物x1（或家园升 Lv.2 免费解锁）！")), 5.5f);
 			return;
 		}
 		Rover->UnlockLivingTrailer();
 		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
-		ShowNotice(FText::FromString(TEXT("咔哒！成功加挂【1 号温馨生活起居车厢】（茶桌/软床/照片墙）！小月兔现在会在两节车厢里自由溜达，随行油耗降至 ×1.25！")), 8.0f);
+		ShowNotice(FText::FromString(TEXT("装修完工！2F 中段点亮了【女儿樱粉卧室 & 照片墙】，随行油耗倍率温柔降至 ×1.25！")), 8.0f);
 		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 		{
 			if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 			{
 				Rabbit->AffectionPoints += 18;
-				Rabbit->SayBubble(FText::FromString(TEXT("哇！后面多了一整节暖呼呼的粉色起居车厢！我要去茶桌和软床那边逛逛看~")), 8.0f);
+				Rabbit->SayBubble(FText::FromString(TEXT("哇！二楼中间两扇窗里真的多了一张软绵绵的粉色小床和照片墙！我马上爬楼梯上去看看~")), 8.0f);
 			}
 		}
 		Sub->SaveJourneyToDisk(this);
@@ -1135,17 +1134,17 @@ void AMoonTravelCharacter::CraftAndAttachTrailer(int32 TrailerIndex)
 	{
 		if (Rover->bHasGreenhouseTrailer)
 		{
-			ShowNotice(FText::FromString(TEXT("【2 号东方月见草温室燃料车厢】已经稳稳挂在列车尾部啦！")), 4.0f);
+			ShowNotice(FText::FromString(TEXT("2F 后段【车载月见草温室、波动电台 & 扩容燃料舱】已经装好啦！")), 4.0f);
 			return;
 		}
 		if (!Inventory.Spend(5, 2, 1))
 		{
-			ShowNotice(FText::FromString(TEXT("物资不足！加挂【2 号温室燃料车厢】需要 合金x5、月都遗物x2、幻想乡漂流物x1（或家园升 Lv.3 免费获赠）！")), 5.5f);
+			ShowNotice(FText::FromString(TEXT("物资不足！建造 2F【车载月见草温室与扩容燃料舱】需要 合金x5、月都遗物x2、幻想乡漂流物x1（或家园升 Lv.3 免费解锁）！")), 5.5f);
 			return;
 		}
 		Rover->UnlockGreenhouseTrailer();
 		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
-		ShowNotice(FText::FromString(TEXT("咔哒！成功加挂【2 号温室燃料车厢】！最大燃料上限扩充至 160%，且每绕月一圈自动产出车栽月见草与团子！")), 8.0f);
+		ShowNotice(FText::FromString(TEXT("改装完工！2F 后段亮起了发光月见草花盆与波动电台，燃料上限扩充至 160%，每圈自动产月见草与团子！")), 8.0f);
 		Sub->SaveJourneyToDisk(this);
 	}
 }

@@ -13,11 +13,18 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverDriveModeChanged, EVehicleDr
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverHornHonked, FText, CompanionReply);
 
 /**
- * 2D 娃娃屋双层剖面 + 可扩展模块化拖挂月球车：
- * - 外靠“纵向车顶外挂 + 横向挂接车厢”越扩越大（主车 -> +1号温馨生活挂车 -> +2号东方月见草温室燃料挂车）
- * - 内靠“外壳淡隐 = 暖木娃娃屋剖面（Cutaway View）”：
- *   下车拾荒时展示完整复古外观；上车或车厢互动时外壳自动隐去，无缝露出内部暖木壁板、身高刻痕尺、磁带机、
- *   驾驶座上的玩家、矮茶桌、女儿粉色软床、拍立得照片墙、发光月见草花盆，以及在整列小火车里自由走动的小月兔！
+ * 巨型双层月面履带陆行舰（1:1 忠实还原手绘侧视图比例与空间结构，并为后续像素风 Sprite 替换做好分层架构）：
+ * - 外部特征（下车拾荒时可见）：
+ *   * 底盘：前/中/后 3 组大型三角形履带轮（每组 3 只滚动负重轮）+ 亮蓝弧形防尘护板 + 贯通霓虹蓝导轨线
+ *   * 入口：前中履带之间可液压伸缩的【人员梯】 + 1F 浅灰气闸装甲区与弧顶侧舱门
+ *   * 舰桥：右侧前倾折角巨型全透明冰蓝全景驾驶玻璃（通高 1.5 层）+ 顶部【逃生口】
+ *   * 1F/2F 外壳：1F 后段 3 扇蓝窗（工坊动力室）+ 2F 整排 6 扇蓝窗（生活甲板，随装修亮起暖光！）
+ *   * 尾部：3 道散热百叶格栅 + 实时状态【红/黄/绿三色指示灯】 + 上下双层带 X 加强筋的【储藏货箱】
+ *   * 顶部：3 组斜倾式【太阳能板】（支撑无油时 0 油耗随晨昏线同速爬行！）+ 高耸 T 型【天线阵列】与顶端红警示灯
+ * - 内部双层娃娃屋剖面（上车 [E] 或打开车厢面板 [C] 时外壳自动隐去，展开极致反差的暖木小家！）：
+ *   * 前部全景舰桥：驾驶台、坐在方向盘前的玩家身影、副驾高脚观景座
+ *   * 1F 甲板：气闸室、宇航服架、室内斜向楼梯、燃料提炼炉、Lv.1 阴阳玉恒温核
+ *   * 2F 甲板：暖木茶室（矮桌/磁带机/身高刻痕尺）+ 女儿成长卧室（樱粉软床/照片墙）+ 月见草温室与铃仙波动电台
  */
 UCLASS()
 class TOUHOUMOONTRAVEL_API ALunarRover : public AActor
@@ -52,7 +59,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Thermal")
 	float ThermalFieldRadius = 0.0f;
 
-	/** 燃料余量（装上 2 号温室燃料挂车后上限提升至 160%） */
+	/** 燃料余量（装上 2F 温室与大容量燃料改装后上限升至 160%） */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Fuel")
 	float FuelPercent = 100.0f;
 
@@ -77,7 +84,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Radio")
 	TArray<FText> TapePlaylist;
 
-	/** 车顶 3 款可解锁东方挂件 */
+	/** 车顶/天线横杆 3 款东方挂件 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
 	bool bHasTeruTeruCharm = false;
 
@@ -87,20 +94,22 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
 	bool bHasWindChimeCharm = false;
 
-	/** 横向可扩展挂车模块：1 号温馨生活起居挂车 & 2 号东方月见草温室燃料挂车 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Trailers")
+	/** 舰内 2F 两大核心舱室扩建（复用原存档字段实现完美兼容）：
+	 *  - bHasLivingTrailer     => 2F 中段【女儿专属樱粉成长卧室 & 拍立得照片墙】装修落成（降低随行油耗至 ×1.25）
+	 *  - bHasGreenhouseTrailer => 2F 后段【车载月见草温室、波动电台 & 扩充燃料舱】落成（燃料上限升至 160%） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Upgrades")
 	bool bHasLivingTrailer = false;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Trailers")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Upgrades")
 	bool bHasGreenhouseTrailer = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Decoration")
-	FText LatestWindowDoodle = FText::FromString(TEXT("空白雾气车窗"));
+	FText LatestWindowDoodle = FText::FromString(TEXT("空白雾气舰桥玻璃"));
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|State")
 	bool bPlayerInside = false;
 
-	/** 当前是否处于“娃娃屋剖面模式”（隐藏车壳露出内部温暖车厢与家具） */
+	/** 是否展开 1F/2F 双层娃娃屋剖面视角 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|State")
 	bool bCutawayInteriorOpen = false;
 
@@ -140,18 +149,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Rover|Fuel")
 	bool IsCarryingRabbitOutdoors() const;
 
-	/** 解锁或扩大车载恒温带（车顶旋转阴阳玉恒温核亮起！） */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Thermal")
 	void UpgradeThermalField(float TargetOrBonusRadius);
 
-	/** 解锁并挂接 1 号生活挂车 / 2 号温室燃料挂车 */
-	UFUNCTION(BlueprintCallable, Category = "Rover|Trailers")
+	UFUNCTION(BlueprintCallable, Category = "Rover|Upgrades")
 	void UnlockLivingTrailer();
 
-	UFUNCTION(BlueprintCallable, Category = "Rover|Trailers")
+	UFUNCTION(BlueprintCallable, Category = "Rover|Upgrades")
 	void UnlockGreenhouseTrailer();
 
-	/** 同步外壳/剖面切换、挂车排布、身高刻痕标尺与照片墙拍立得数量 */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Decoration")
 	void RefreshCharmsAndThermalVisual();
 
@@ -161,16 +167,22 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Rover|Thermal")
 	float GetThermalFieldRadius() const { return bHasThermalField ? ThermalFieldRadius : 0.0f; }
 
+	/** 玩家登车/下车精确锚点（正对前中履带之间的人员梯！） */
 	UFUNCTION(BlueprintPure, Category = "Rover|Interaction")
 	FVector GetExitLocation() const;
 
+	/** 人员梯的世界坐标（用于判定玩家靠近人员梯上车距离） */
+	UFUNCTION(BlueprintPure, Category = "Rover|Interaction")
+	FVector GetLadderWorldLocation() const;
+
+	/** 舰桥巨型全景蓝玻璃副驾位置（外壳合上时小月兔趴在这里挥手！） */
 	UFUNCTION(BlueprintPure, Category = "Rover|Interaction")
 	FVector GetPassengerSeatWorldLocation() const;
 
-	/** 返回当前整列小火车内可供小月兔自由走动/休息的所有 2D 车厢活动点（含挂车茶桌、粉色软床、发光花盆！） */
+	/** 返回 1F / 2F / 全景舰桥内所有可供小月兔立体走动的 2D 活动点 */
 	TArray<FVector> GetInteriorActivityWorldLocations() const;
 
-	/** 获取小月兔盖毯子睡觉时的专属床位（有 1 号挂车睡粉色小床，否则靠在主车暖座） */
+	/** 返回小月兔打瞌睡/盖毛毯时的床位（2F 卧室软床或舰桥软座） */
 	FVector GetRabbitSleepWorldLocation() const;
 
 	UFUNCTION(BlueprintPure, Category = "Rover|Drive")
@@ -180,150 +192,97 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<USceneComponent> RootScene;
 
-	// ---- 主车第 3 层：外壳层（下车显示，上车隐去露娃娃屋剖面） ----
+	// ---- A. 外壳装甲层（下车显示，上车/车厢互动隐去展开双层剖面） ----
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Exterior")
 	TObjectPtr<USceneComponent> MainExteriorRoot;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Exterior")
-	TObjectPtr<UStaticMeshComponent> BodySprite2D;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Floor2Windows2D; // 2F 整排 6 扇小蓝窗（装修后透出暖光！）
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Exterior")
-	TObjectPtr<UStaticMeshComponent> RoofWindow2D;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> Floor1Windows2D; // 1F 后段 3 扇小蓝窗
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Exterior")
-	TObjectPtr<UStaticMeshComponent> Windshield2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> BridgeGlassExterior2D; // 巨型前倾全景蓝玻璃
 
-	// ---- 主车第 1 层：暖木娃娃屋剖面内饰层 ----
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AirlockDoor2D; // 1F 弧顶侧气闸门
+
+	// ---- B. 内部双层娃娃屋剖面层（1F 工坊气闸 + 2F 暖木三室 + 全景舰桥） ----
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
 	TObjectPtr<USceneComponent> MainInteriorRoot;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> InteriorWall2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> InteriorFloor2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> InteriorLamp2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> InteriorWindowSky2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> HeightRuler2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> HeightMarkPin2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> CassetteDeck2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
-	TObjectPtr<UStaticMeshComponent> DriverSeat2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Interior")
+	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> SeatedDriver2D;
 
-	// ---- 主车常驻车架、轮子、车顶恒温核与 3 款东方挂件 ----
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> RoofRail2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> HeightMarkPin2D;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> YinYangSpare2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> InteriorThermalCore2D; // 1F 恒温核心（Lv.1 装入发光！）
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> FrontWheel2D;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> LivingBedroomModuleRoot; // 2F 中段：女儿樱粉卧室 & 照片墙
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> RearWheel2D;
+	UPROPERTY()
+	TObjectPtr<USceneComponent> GreenhouseModuleRoot; // 2F 后段：发光月见草微温室 & 电台 & 扩容燃料罐
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> GreenhouseFlowerA2D;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> GreenhouseFlowerB2D;
+
+	// ---- C. 常驻底盘行走部、伸缩人员梯、太阳能板、天线阵列、红黄绿状态灯与尾部储藏箱 ----
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> PersonnelLadder2D; // 可液压伸缩人员梯
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> ChassisNeonRail2D; // 贯通车身侧裙亮蓝导轨（解锁恒温带变暖橙！）
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> StatusRedLamp2D;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> StatusYellowLamp2D;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> StatusGreenLamp2D;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> AntennaBeaconLight2D; // 天线阵列顶端闪烁红色警示灯
+
+	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HeadlightBeam2D;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> ThermalCore2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> TeruTeruCharm2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> MiniBroomCharm2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
-	TObjectPtr<UStaticMeshComponent> WindChimeCharm2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Frame")
+	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> ThermalRing2D;
 
-	// ---- 1 号拖挂车厢：温馨生活起居舱（茶桌 / 软床 / 拍立得照片墙） ----
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<USceneComponent> Trailer1Root;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> TeruTeruCharm2D;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1Coupler2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> MiniBroomCharm2D;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1ExteriorBody2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> WindChimeCharm2D;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1ExteriorStripe2D;
+	UPROPERTY()
+	TObjectPtr<UStaticMeshComponent> CargoOverflowDecor2D; // 货箱满载时顶部冒出的漂流物小道具
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1InteriorWall2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1Floor2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1TeaTable2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1PinkBed2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1PhotoWall2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1WheelA2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer1")
-	TObjectPtr<UStaticMeshComponent> Trailer1WheelB2D;
-
-	// ---- 2 号拖挂车厢：东方月见草温室燃料舱（玻璃顶 / 3株发光花盆 / 大燃料罐） ----
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<USceneComponent> Trailer2Root;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2Coupler2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2ExteriorGlass2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2InteriorBase2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2FlowerA2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2FlowerB2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2FuelTank2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2WheelA2D;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Trailer2")
-	TObjectPtr<UStaticMeshComponent> Trailer2WheelB2D;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMeshComponent>> BogieWheels2D; // 3 组三角履带内的 9 只滚动负重轮
 
 	float CurrentSpeed = 0.0f;
 	float HornFlashTimer = 0.0f;
 	float AnimTime = 0.0f;
+	float LadderDeployAlpha = 1.0f; // 1=完全放下接地，0=行车收起
 	int32 DoodleCounter = 0;
 	float CompanionSupplyTimer = 0.0f;
 	bool bNotifiedOutOfFuel = false;
 
-	void UpdateVisuals(float DeltaTime);
+	UStaticMeshComponent* MakeRectPart(const FName& Name, USceneComponent* Parent, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator);
+	UStaticMeshComponent* MakeCirclePart(const FName& Name, USceneComponent* Parent, const FVector& Loc, const FVector& Scale, const FLinearColor& Color);
 	void SetColor(UStaticMeshComponent* Comp, const FLinearColor& Color);
+	void UpdateVisuals(float DeltaTime);
 };

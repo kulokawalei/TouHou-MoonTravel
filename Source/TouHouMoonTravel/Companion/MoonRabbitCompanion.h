@@ -221,7 +221,8 @@ protected:
 	bool bGreetedReturningPlayer = false;
 	int32 CurrentInteriorSpotIndex = 0;
 	float InteriorWanderTimer = 9.0f;
-	float InteriorLocalOffsetX = 32.0f;
+	float InteriorLocalOffsetX = 455.0f;
+	float InteriorLocalOffsetZ = 232.0f;
 
 	void RefreshAppearanceForStage();
 	void RefreshAccessoryVisual();

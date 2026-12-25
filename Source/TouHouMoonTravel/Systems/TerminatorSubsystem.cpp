@@ -398,7 +398,7 @@ FText UTerminatorSubsystem::SkipRemainingLoopAtTerminatorSpeed(AMoonTravelCharac
 		}
 	}
 
-	const FVector HomeParkLoc(480.0f, 0.0f, 0.0f);
+	const FVector HomeParkLoc(820.0f, 0.0f, 0.0f);
 	Rover->SetActorLocation(HomeParkLoc);
 	Rover->SetDriveMode(EVehicleDriveMode::Stopped);
 	Rover->Refuel(100.0f);
@@ -464,7 +464,7 @@ void UTerminatorSubsystem::StartFreshNewGame(AMoonTravelCharacter* Player)
 
 	if (ALunarRover* Rover = RegisteredRover.Get())
 	{
-		Rover->SetActorLocation(FVector(480.0f, 0.0f, 0.0f));
+		Rover->SetActorLocation(FVector(820.0f, 0.0f, 0.0f));
 		Rover->SetDriveMode(EVehicleDriveMode::Stopped);
 		Rover->FuelPercent = 100.0f;
 		Rover->bHasThermalField = false;
@@ -481,7 +481,7 @@ void UTerminatorSubsystem::StartFreshNewGame(AMoonTravelCharacter* Player)
 
 	if (AMoonRabbitCompanion* Rabbit = RegisteredCompanion.Get())
 	{
-		Rabbit->ResetToWildNotFound(FVector(2150.0f, 520.0f, 0.0f));
+		Rabbit->ResetToWildNotFound(FVector(2550.0f, 520.0f, 0.0f));
 	}
 
 	if (Player)

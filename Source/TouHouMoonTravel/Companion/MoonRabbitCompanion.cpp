@@ -161,9 +161,14 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 	{
 		if (ALunarRover* Rover = Sub->GetRover())
 		{
-			// 在娃娃屋剖面小火车内自由走动溜达！困了/盖毯子时窝到软床位打盹！
+			// 在双层陆行舰内立体走动（全景舰桥 <-> 1F 气闸工坊 <-> 2F 暖木茶室/女儿卧室/月见草温室）！
+			// 外壳合上（玩家在车外拾荒）时，她会乖乖趴在车头巨型蓝玻璃里俯瞰并朝你挥手！
 			FVector DesiredWorldLoc;
-			if (bIsSleepy || bBlanketTucked)
+			if (!Rover->bCutawayInteriorOpen)
+			{
+				DesiredWorldLoc = Rover->GetPassengerSeatWorldLocation();
+			}
+			else if (bIsSleepy || bBlanketTucked)
 			{
 				DesiredWorldLoc = Rover->GetRabbitSleepWorldLocation();
 			}
@@ -180,15 +185,16 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 				DesiredWorldLoc = Spots.IsValidIndex(SafeIdx) ? Spots[SafeIdx] : Rover->GetPassengerSeatWorldLocation();
 			}
 
-			// 相对于车头做平滑 X 轴滑行，确保即使车在高速奔跑，小月兔也稳稳走在车厢地板上！
+			// 相对于陆行舰体做 X/Z 双向平滑移动，支持上下 1F/2F 甲板走动！
 			const float DesiredLocalX = DesiredWorldLoc.X - Rover->GetActorLocation().X;
-			const bool bWalkingInside = FMath::Abs(DesiredLocalX - InteriorLocalOffsetX) > 6.0f;
+			const float DesiredLocalZ = DesiredWorldLoc.Z;
+			const bool bWalkingInside = (FMath::Abs(DesiredLocalX - InteriorLocalOffsetX) > 6.0f) || (FMath::Abs(DesiredLocalZ - InteriorLocalOffsetZ) > 6.0f);
 			InteriorLocalOffsetX = FMath::FInterpTo(InteriorLocalOffsetX, DesiredLocalX, DeltaTime, 2.2f);
+			InteriorLocalOffsetZ = FMath::FInterpTo(InteriorLocalOffsetZ, DesiredLocalZ, DeltaTime, 2.4f);
 
 			const float StepHop = bWalkingInside ? FMath::Abs(FMath::Sin(HopAnimTime * 9.0f)) * 10.0f : FMath::Sin(HopAnimTime * 2.8f) * 2.5f;
-			const float YLayer = Rover->bCutawayInteriorOpen ? 4.0f : 22.0f; // 车壳合上时贴窗探头可见，剖面打开时稳立地板！
-			const float ZBase = Rover->bCutawayInteriorOpen ? DesiredWorldLoc.Z : 96.0f;
-			SetActorLocation(FVector(Rover->GetActorLocation().X + InteriorLocalOffsetX, YLayer, ZBase + StepHop));
+			const float YLayer = Rover->bCutawayInteriorOpen ? 6.0f : 23.0f; // 外壳合上时贴在蓝玻璃内侧清晰可见！
+			SetActorLocation(FVector(Rover->GetActorLocation().X + InteriorLocalOffsetX, YLayer, InteriorLocalOffsetZ + StepHop));
 		}
 
 		// 巡航一段路程后进入可爱的“副驾打瞌睡”状态，提示玩家按 [C] 帮她盖毛毯！
