@@ -147,18 +147,20 @@ FText AHomeDomeBase::TryUpgradeHome(AMoonTravelCharacter* Player)
 		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.1！正式为月球车加装了【移动恒温保护带 (6.8m)】，离开宜居带也不怕冷啦！"));
 		break;
 	case 2:
-		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.2！建好了女儿的专属小卧室，里面铺上了软毯和幻想乡布偶！"));
+		if (Sub && Sub->GetRover()) Sub->GetRover()->UnlockLivingTrailer();
+		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.2！建好了女儿卧室，并顺手为月球车挂上了【1 号温馨生活起居车厢】（茶桌/软床/照片墙，降低随行油耗）！"));
 		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 		{
 			Rabbit->AffectionPoints += 25;
-			Rabbit->SayBubble(FText::FromString(TEXT("这是…给我的房间吗？！还有软绵绵的小床和星图！谢谢你…这是我最喜欢的家！")), 8.5f);
+			Rabbit->SayBubble(FText::FromString(TEXT("哇！不仅家里有了卧室，车屁股后面也挂上了粉色软床和小茶桌的车厢！我想马上进去溜达一圈~")), 8.5f);
 		}
 		break;
 	case 3:
 		bGreenhouseHarvestReady = true;
 		Player->Inventory.DangoCount += 5;
 		Player->Inventory.MoonHerbCount += 4;
-		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.3！发光月见草温室落成，收获月见团子 x5 与发光月见草 x4！"));
+		if (Sub && Sub->GetRover()) Sub->GetRover()->UnlockGreenhouseTrailer();
+		ResultMsg = FText::FromString(TEXT("家园升级至 Lv.3！发光月见草温室落成，并为月球车挂上了【2 号温室燃料车厢】（最大燃料上限升至 160%）！"));
 		if (Rabbit && Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
 		{
 			Rabbit->AffectionPoints += 20;

@@ -179,6 +179,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
 	void RefuelFromAlloy();
 
+	/** 在车厢面板直接加挂 1 号生活车厢 / 2 号温室燃料车厢 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
+	void CraftAndAttachTrailer(int32 TrailerIndex);
+
 	/** 一键切换“沉浸挂机巡航陪伴模式” [Z] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Ambient")
 	void ToggleAmbientCruiseMode();

@@ -219,6 +219,9 @@ protected:
 	float IdleChatterTimer = 18.0f;
 	float SleepyAccumSec = 0.0f;
 	bool bGreetedReturningPlayer = false;
+	int32 CurrentInteriorSpotIndex = 0;
+	float InteriorWanderTimer = 9.0f;
+	float InteriorLocalOffsetX = 32.0f;
 
 	void RefreshAppearanceForStage();
 	void RefreshAccessoryVisual();

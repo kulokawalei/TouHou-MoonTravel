@@ -525,6 +525,20 @@ public:
 						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f))
 						[
+							MakeActionBtn(TEXT("🚃 加挂【1 号温馨生活起居车厢】（合金x4 遗物x1 漂流物x1 | 茶桌软床照片墙 + 降随行油耗）"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->CraftAndAttachTrailer(1);
+								return FReply::Handled();
+							}))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f))
+						[
+							MakeActionBtn(TEXT("🌿 加挂【2 号月见草温室燃料车厢】（合金x5 遗物x2 漂流物x1 | 燃料上限160% + 车上种花）"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->CraftAndAttachTrailer(2);
+								return FReply::Handled();
+							}))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f))
+						[
 							MakeActionBtn(TEXT("⛽ 应急提炼燃料（消耗 1 份合金，补充 +30% 燃料）"), FOnClicked::CreateLambda([this]() {
 								if (auto* C = GetPlayerChar()) C->RefuelFromAlloy();
 								return FReply::Handled();
@@ -1076,10 +1090,11 @@ public:
 		else if (Player->CurrentMenuMode == EMoonMenuMode::CabinInteract && Rover && Rabbit)
 		{
 			CabinStatusText->SetText(FText::FromString(FString::Printf(
-				TEXT("当前车窗涂鸦：【%s】\n小月兔发饰：【%s】（已解锁 %d 件）\n车内东方挂件：晴天娃娃[%s]  迷你扫帚[%s]  雾之湖风铃[%s]"),
+				TEXT("娃娃屋剖面模式已展开 | 拖挂编组：主车%s%s\n当前车窗涂鸦：【%s】 | 小月兔发饰：【%s】\n车顶挂件：晴天娃娃[%s] 迷你扫帚[%s] 雾之湖风铃[%s]"),
+				Rover->bHasLivingTrailer ? TEXT(" + 1号生活车厢") : TEXT(""),
+				Rover->bHasGreenhouseTrailer ? TEXT(" + 2号温室燃料车厢") : TEXT(""),
 				*Rover->LatestWindowDoodle.ToString(),
 				*MoonTravelText::GetAccessoryDisplayName(Rabbit->EquippedAccessory).ToString(),
-				Rabbit->UnlockedAccessories.Num(),
 				Rover->bHasTeruTeruCharm ? TEXT("已挂") : TEXT("未购"),
 				Rover->bHasMiniBroomCharm ? TEXT("已挂") : TEXT("未购"),
 				Rover->bHasWindChimeCharm ? TEXT("已挂") : TEXT("未购"))));

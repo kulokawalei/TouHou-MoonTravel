@@ -51,6 +51,12 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
 	bool bHasWindChimeCharm = false; // 雾之湖风铃挂件
 
+	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
+	bool bHasLivingTrailer = false; // 1 号挂车：温馨生活起居舱（茶桌/软床/照片墙）
+
+	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
+	bool bHasGreenhouseTrailer = false; // 2 号挂车：东方月见草温室燃料舱
+
 	UPROPERTY(VisibleAnywhere, Category = "Save|Player")
 	FMoonInventory Inventory;
 

@@ -135,10 +135,13 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	// - 拾荒探索：-52° 清晰俯斜，看清上下白线与废墟
 	// - 上车巡航：-44° 公路电影构图，车体与小月兔车窗侧影极佳
 	// - 露营/沉浸陪伴：-38° 温柔低平视角，拉近陪伴感与蓝地球天幕
+	// 若挂接了多节拖挂车厢，上车展示娃娃屋剖面时稍微展宽视窗，让整列发光小火车尽收眼底！
+	const int32 TrailerCount = Rover ? ((Rover->bHasLivingTrailer ? 1 : 0) + (Rover->bHasGreenhouseTrailer ? 1 : 0)) : 0;
+	const float InRoverOrtho = 2850.0f + TrailerCount * 420.0f;
 	const bool bTitleView = (CurrentMenuMode == EMoonMenuMode::TitleScreen);
 	const bool bIntimateMood = bTitleView || bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
-	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -44.0f : -52.0f);
-	const float DesiredOrthoWidth = bTitleView ? 3050.0f : (bAmbientCruiseMode ? 3600.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? 3350.0f : 2750.0f)));
+	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -41.0f : -52.0f);
+	const float DesiredOrthoWidth = bTitleView ? 3050.0f : (bAmbientCruiseMode ? (3450.0f + TrailerCount * 350.0f) : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? InRoverOrtho : 2750.0f)));
 
 	FRotator CurBoomRot = CameraBoom->GetRelativeRotation();
 	CurBoomRot.Pitch = FMath::FInterpTo(CurBoomRot.Pitch, DesiredPitch, DeltaTime, 3.2f);
@@ -1095,6 +1098,56 @@ void AMoonTravelCharacter::RefuelFromAlloy()
 	Rover->Refuel(30.0f);
 	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPickupChime();
 	ShowNotice(FText::FromString(FString::Printf(TEXT("用 1 份合金提炼了应急燃料！当前燃料：%.0f%%"), Rover->FuelPercent)), 4.5f);
+}
+
+void AMoonTravelCharacter::CraftAndAttachTrailer(int32 TrailerIndex)
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
+	if (!Rover) return;
+
+	if (TrailerIndex == 1)
+	{
+		if (Rover->bHasLivingTrailer)
+		{
+			ShowNotice(FText::FromString(TEXT("【1 号温馨生活起居车厢】已经稳稳挂在车尾啦！")), 4.0f);
+			return;
+		}
+		if (!Inventory.Spend(4, 1, 1))
+		{
+			ShowNotice(FText::FromString(TEXT("物资不足！加挂【1 号生活起居车厢】需要 合金x4、月都遗物x1、幻想乡漂流物x1（或家园升 Lv.2 免费获赠）！")), 5.5f);
+			return;
+		}
+		Rover->UnlockLivingTrailer();
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
+		ShowNotice(FText::FromString(TEXT("咔哒！成功加挂【1 号温馨生活起居车厢】（茶桌/软床/照片墙）！小月兔现在会在两节车厢里自由溜达，随行油耗降至 ×1.25！")), 8.0f);
+		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+			{
+				Rabbit->AffectionPoints += 18;
+				Rabbit->SayBubble(FText::FromString(TEXT("哇！后面多了一整节暖呼呼的粉色起居车厢！我要去茶桌和软床那边逛逛看~")), 8.0f);
+			}
+		}
+		Sub->SaveJourneyToDisk(this);
+	}
+	else if (TrailerIndex == 2)
+	{
+		if (Rover->bHasGreenhouseTrailer)
+		{
+			ShowNotice(FText::FromString(TEXT("【2 号东方月见草温室燃料车厢】已经稳稳挂在列车尾部啦！")), 4.0f);
+			return;
+		}
+		if (!Inventory.Spend(5, 2, 1))
+		{
+			ShowNotice(FText::FromString(TEXT("物资不足！加挂【2 号温室燃料车厢】需要 合金x5、月都遗物x2、幻想乡漂流物x1（或家园升 Lv.3 免费获赠）！")), 5.5f);
+			return;
+		}
+		Rover->UnlockGreenhouseTrailer();
+		if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayBuildChord();
+		ShowNotice(FText::FromString(TEXT("咔哒！成功加挂【2 号温室燃料车厢】！最大燃料上限扩充至 160%，且每绕月一圈自动产出车栽月见草与团子！")), 8.0f);
+		Sub->SaveJourneyToDisk(this);
+	}
 }
 
 void AMoonTravelCharacter::ToggleAmbientCruiseMode()

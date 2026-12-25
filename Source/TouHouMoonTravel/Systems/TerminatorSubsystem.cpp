@@ -472,6 +472,8 @@ void UTerminatorSubsystem::StartFreshNewGame(AMoonTravelCharacter* Player)
 		Rover->bHasTeruTeruCharm = false;
 		Rover->bHasMiniBroomCharm = false;
 		Rover->bHasWindChimeCharm = false;
+		Rover->bHasLivingTrailer = false;
+		Rover->bHasGreenhouseTrailer = false;
 		Rover->UnlockedTapeCount = 5;
 		Rover->CurrentTapeIndex = 0;
 		Rover->RefreshCharmsAndThermalVisual();
@@ -579,6 +581,8 @@ bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 		SaveObj->bHasTeruTeruCharm = Rover->bHasTeruTeruCharm;
 		SaveObj->bHasMiniBroomCharm = Rover->bHasMiniBroomCharm;
 		SaveObj->bHasWindChimeCharm = Rover->bHasWindChimeCharm;
+		SaveObj->bHasLivingTrailer = Rover->bHasLivingTrailer;
+		SaveObj->bHasGreenhouseTrailer = Rover->bHasGreenhouseTrailer;
 	}
 
 	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get())
@@ -654,6 +658,8 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 		Rover->bHasTeruTeruCharm = SaveObj->bHasTeruTeruCharm;
 		Rover->bHasMiniBroomCharm = SaveObj->bHasMiniBroomCharm;
 		Rover->bHasWindChimeCharm = SaveObj->bHasWindChimeCharm;
+		Rover->bHasLivingTrailer = SaveObj->bHasLivingTrailer;
+		Rover->bHasGreenhouseTrailer = SaveObj->bHasGreenhouseTrailer;
 		Rover->RefreshCharmsAndThermalVisual();
 		SetTerminatorCenter(Rover->GetActorLocation().X + 400.0f);
 	}

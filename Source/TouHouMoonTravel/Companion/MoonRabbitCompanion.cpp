@@ -161,9 +161,34 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 	{
 		if (ALunarRover* Rover = Sub->GetRover())
 		{
-			FVector TargetLoc = Rover->GetPassengerSeatWorldLocation();
-			TargetLoc.Z += bIsSleepy ? (FMath::Sin(HopAnimTime * 1.4f) * 2.0f) : (FMath::Sin(HopAnimTime * 3.2f) * 4.0f);
-			SetActorLocation(TargetLoc);
+			// 在娃娃屋剖面小火车内自由走动溜达！困了/盖毯子时窝到软床位打盹！
+			FVector DesiredWorldLoc;
+			if (bIsSleepy || bBlanketTucked)
+			{
+				DesiredWorldLoc = Rover->GetRabbitSleepWorldLocation();
+			}
+			else
+			{
+				const TArray<FVector> Spots = Rover->GetInteriorActivityWorldLocations();
+				InteriorWanderTimer -= DeltaTime;
+				if (InteriorWanderTimer <= 0.0f && Spots.Num() > 1)
+				{
+					InteriorWanderTimer = FMath::FRandRange(8.5f, 14.0f);
+					CurrentInteriorSpotIndex = (CurrentInteriorSpotIndex + 1) % Spots.Num();
+				}
+				const int32 SafeIdx = FMath::Clamp(CurrentInteriorSpotIndex, 0, FMath::Max(0, Spots.Num() - 1));
+				DesiredWorldLoc = Spots.IsValidIndex(SafeIdx) ? Spots[SafeIdx] : Rover->GetPassengerSeatWorldLocation();
+			}
+
+			// 相对于车头做平滑 X 轴滑行，确保即使车在高速奔跑，小月兔也稳稳走在车厢地板上！
+			const float DesiredLocalX = DesiredWorldLoc.X - Rover->GetActorLocation().X;
+			const bool bWalkingInside = FMath::Abs(DesiredLocalX - InteriorLocalOffsetX) > 6.0f;
+			InteriorLocalOffsetX = FMath::FInterpTo(InteriorLocalOffsetX, DesiredLocalX, DeltaTime, 2.2f);
+
+			const float StepHop = bWalkingInside ? FMath::Abs(FMath::Sin(HopAnimTime * 9.0f)) * 10.0f : FMath::Sin(HopAnimTime * 2.8f) * 2.5f;
+			const float YLayer = Rover->bCutawayInteriorOpen ? 4.0f : 22.0f; // 车壳合上时贴窗探头可见，剖面打开时稳立地板！
+			const float ZBase = Rover->bCutawayInteriorOpen ? DesiredWorldLoc.Z : 96.0f;
+			SetActorLocation(FVector(Rover->GetActorLocation().X + InteriorLocalOffsetX, YLayer, ZBase + StepHop));
 		}
 
 		// 巡航一段路程后进入可爱的“副驾打瞌睡”状态，提示玩家按 [C] 帮她盖毛毯！
