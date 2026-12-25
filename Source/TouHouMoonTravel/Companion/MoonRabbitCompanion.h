@@ -41,6 +41,18 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rabbit|Growth")
 	int32 AffectionPoints = 0;
 
+	/** 小月兔当前心情值 (0~100)：独自留在家里会随玩家外出时间逐渐下降，陪她出门/摸头/喂团子恢复 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rabbit|Emotion")
+	float MoodPercent = 100.0f;
+
+	/** 独自留守在家时，玩家每外出 60 秒扣除的心情点数 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rabbit|Emotion")
+	float AwayMoodDecayPerMinute = 7.5f;
+
+	/** 当前是否被安排留在家里看家（true=留在家园穹顶守候省油但会想念掉心情；false=跟着出去增油耗与补给消耗） */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rabbit|State")
+	bool bStayingAtHome = false;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rabbit|Growth")
 	float HeightCm = 72.0f;
 
@@ -140,6 +152,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Rabbit|Dialogue")
 	void SayBubble(const FText& Text, float Duration = 6.5f);
 
+	/** 启程前选择：安排小月兔留在家里，或带着她一起出门旅行 */
+	UFUNCTION(BlueprintCallable, Category = "Rabbit|State")
+	FText SetStayingAtHome(bool bStayHome);
+
+	/** 调整小月兔心情值 */
+	UFUNCTION(BlueprintCallable, Category = "Rabbit|Emotion")
+	void AdjustMood(float DeltaMood);
+
+	/** 根据玩家外出持续秒数（含跳过慢速跑圈的耗时）扣减留家小月兔的心情值，返回本次扣除点数 */
+	UFUNCTION(BlueprintCallable, Category = "Rabbit|Emotion")
+	float ApplyAwayTimeMoodDecay(float AwaySeconds);
+
+	/** 点【新游戏】时重置小月兔回静海旧港废墟等待初遇 */
+	UFUNCTION(BlueprintCallable, Category = "Rabbit|State")
+	void ResetToWildNotFound(const FVector& WildLocation);
+
 	/** 从存档恢复全部成长与情绪记忆状态 */
 	void ApplyLoadedState(
 		ERabbitGrowthStage InStage,
@@ -151,7 +179,9 @@ public:
 		ERabbitAccessory InEquipped,
 		const TArray<ERabbitAccessory>& InUnlocked,
 		const TArray<FHeightMarkRecord>& InMarks,
-		EPlayerMoodTag LastMood
+		EPlayerMoodTag LastMood,
+		float InMoodPercent = 100.0f,
+		bool bInStayingAtHome = false
 	);
 
 protected:
@@ -188,6 +218,7 @@ protected:
 	float HopAnimTime = 0.0f;
 	float IdleChatterTimer = 18.0f;
 	float SleepyAccumSec = 0.0f;
+	bool bGreetedReturningPlayer = false;
 
 	void RefreshAppearanceForStage();
 	void RefreshAccessoryVisual();

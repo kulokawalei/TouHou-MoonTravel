@@ -127,12 +127,33 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Terminator")
 	void SetTerminatorCenter(float NewCenterX);
 
+	/** 本圈已回到家园，下一次准备开车出去前需要选择让小月兔留在家里还是跟着出去 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadWrite, Category = "MoonLoop")
+	bool bPendingDepartureChoice = false;
+
+	/** 当前玩家是否在家园安全范围内 */
+	UFUNCTION(BlueprintPure, Category = "MoonLoop")
+	bool IsLocationAtHome(const FVector& WorldLocation) const;
+
+	/** 燃料耗尽（或想直接随晨昏线跑完本圈）时：一键跳过剩余随线跑圈时间回到家园！
+	 *  会自动折算跳过的时长，影响独自留守在家的小月兔心情。 */
 	UFUNCTION(BlueprintCallable, Category = "MoonLoop")
-	void CompleteMoonCycle();
+	FText SkipRemainingLoopAtTerminatorSpeed(AMoonTravelCharacter* Player);
+
+	/** 检查本地是否存在可继续的存档，并返回摘要文字供开始场景显示 */
+	UFUNCTION(BlueprintPure, Category = "Save")
+	bool HasExistingSaveGame(FString& OutSummaryText) const;
+
+	/** 重置当前世界为全新的第 1 日（点击【新游戏】时调用） */
+	UFUNCTION(BlueprintCallable, Category = "Save")
+	void StartFreshNewGame(AMoonTravelCharacter* Player);
 
 	/** 计算任意世界坐标的温度：宜居带内随意走动恒为 22°C；超出宜居带按白昼(+120°C)/黑夜(-180°C)变化 */
 	UFUNCTION(BlueprintPure, Category = "Terminator")
 	float EvaluateTemperatureAtLocation(const FVector& WorldLocation, bool& bOutProtected, FString& OutProtectionSource) const;
+
+	UFUNCTION(BlueprintCallable, Category = "MoonLoop")
+	void CompleteMoonCycle();
 
 	/** 获取当前环月对应的“月球日时刻 (00:00 ~ 24:00)”格式化文本 */
 	UFUNCTION(BlueprintPure, Category = "MoonLoop")

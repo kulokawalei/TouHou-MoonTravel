@@ -156,6 +156,29 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Player|Shop")
 	void ShopBuyRoverCharm(int32 CharmSlot);
 
+	/** 开始场景按钮：新游戏 / 继续游戏 */
+	UFUNCTION(BlueprintCallable, Category = "Player|System")
+	void StartNewGameFromTitle();
+
+	UFUNCTION(BlueprintCallable, Category = "Player|System")
+	void ContinueGameFromTitle();
+
+	/** 回家后再次出发前：选择让小月兔留在家里或跟着出去 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Companion")
+	void ChooseRabbitOuting(bool bStayAtHome);
+
+	/** 在家园范围内主动打开/切换启程安排面板 [K] */
+	UFUNCTION(BlueprintCallable, Category = "Player|Companion")
+	void OpenDepartureChoiceAtHome();
+
+	/** 没有燃料（或想直接随晨昏线跑完本圈）时：一键跳过这段慢速跑圈时间回到家园 [X] */
+	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
+	void SkipSlowLoopTime();
+
+	/** 应急提炼燃料：消耗 1 份合金补充 +30% 燃料 */
+	UFUNCTION(BlueprintCallable, Category = "Player|Rover")
+	void RefuelFromAlloy();
+
 	/** 一键切换“沉浸挂机巡航陪伴模式” [Z] */
 	UFUNCTION(BlueprintCallable, Category = "Player|Ambient")
 	void ToggleAmbientCruiseMode();

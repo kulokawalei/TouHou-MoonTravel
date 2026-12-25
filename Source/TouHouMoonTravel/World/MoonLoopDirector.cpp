@@ -83,15 +83,13 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	if (!Sub) return;
 
+	// 首帧待 PlayerPawn 就绪后进入简洁的【开始场景：新游戏 / 继续游戏】，玩家亲自选后再开启晨昏线流动！
 	if (!bTriedAutoLoad)
 	{
 		if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
 		{
 			bTriedAutoLoad = true;
-			if (Sub->LoadJourneyFromDisk(Player))
-			{
-				Player->ShowNotice(FText::FromString(FString::Printf(TEXT("欢迎回到 2D 月面晨昏线！已自动恢复你的第 %d 圈存档~"), Sub->CurrentCycle)), 7.5f);
-			}
+			Player->OpenMenuMode(EMoonMenuMode::TitleScreen);
 		}
 	}
 
@@ -320,7 +318,7 @@ void AMoonLoopDirector::SpawnCoreActors()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	GetWorld()->SpawnActor<AHomeDomeBase>(AHomeDomeBase::StaticClass(), FVector(0.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
-	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(780.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(480.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
 	GetWorld()->SpawnActor<AMoonRabbitCompanion>(AMoonRabbitCompanion::StaticClass(), FVector(2150.0f, 520.0f, 0.0f), FRotator::ZeroRotator, Params);
 
 	// 静海旧港小月兔身边的 2D 立牌废墟柱

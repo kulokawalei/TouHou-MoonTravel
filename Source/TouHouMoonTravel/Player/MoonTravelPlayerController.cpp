@@ -59,6 +59,8 @@ void AMoonTravelPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::M, IE_Pressed, this, &AMoonTravelPlayerController::OnMuteAudioPressed);
 	InputComponent->BindKey(EKeys::F5, IE_Pressed, this, &AMoonTravelPlayerController::OnQuickSavePressed);
 	InputComponent->BindKey(EKeys::F9, IE_Pressed, this, &AMoonTravelPlayerController::OnQuickLoadPressed);
+	InputComponent->BindKey(EKeys::X, IE_Pressed, this, &AMoonTravelPlayerController::OnSkipLoopPressed);
+	InputComponent->BindKey(EKeys::K, IE_Pressed, this, &AMoonTravelPlayerController::OnDepartureChoicePressed);
 	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AMoonTravelPlayerController::OnCloseMenuPressed);
 }
 
@@ -80,10 +82,16 @@ void AMoonTravelPlayerController::OnAmbientCruisePressed()    { if (auto* C = Ca
 void AMoonTravelPlayerController::OnMuteAudioPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ToggleAudioMute(); }
 void AMoonTravelPlayerController::OnQuickSavePressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ManualSaveGame(); }
 void AMoonTravelPlayerController::OnQuickLoadPressed()        { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->ManualLoadGame(); }
+void AMoonTravelPlayerController::OnSkipLoopPressed()         { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->SkipSlowLoopTime(); }
+void AMoonTravelPlayerController::OnDepartureChoicePressed()  { if (auto* C = Cast<AMoonTravelCharacter>(GetPawn())) C->OpenDepartureChoiceAtHome(); }
 void AMoonTravelPlayerController::OnCloseMenuPressed()
 {
 	if (auto* C = Cast<AMoonTravelCharacter>(GetPawn()))
 	{
+		if (C->CurrentMenuMode == EMoonMenuMode::TitleScreen)
+		{
+			return; // 标题开始场景只能点【新游戏】或【继续游戏】进入
+		}
 		if (C->CurrentMenuMode != EMoonMenuMode::None)
 		{
 			C->CloseMenuMode();

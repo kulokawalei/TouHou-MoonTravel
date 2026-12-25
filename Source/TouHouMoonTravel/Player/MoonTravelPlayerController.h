@@ -41,5 +41,7 @@ protected:
 	void OnMuteAudioPressed();
 	void OnQuickSavePressed();
 	void OnQuickLoadPressed();
+	void OnSkipLoopPressed();
+	void OnDepartureChoicePressed();
 	void OnCloseMenuPressed();
 };

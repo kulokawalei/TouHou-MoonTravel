@@ -31,10 +31,10 @@ public:
 	int32 HomeLevel = 0;
 
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
-	float RoverBattery = 100.0f;
+	float RoverFuel = 100.0f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
-	float RoverThermalRadius = 760.0f;
+	float RoverThermalRadius = 0.0f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rover")
 	int32 CurrentTapeIndex = 0;
@@ -65,6 +65,15 @@ public:
 
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rabbit")
 	int32 RabbitAffection = 0;
+
+	UPROPERTY(VisibleAnywhere, Category = "Save|Rabbit")
+	float RabbitMoodPercent = 100.0f;
+
+	UPROPERTY(VisibleAnywhere, Category = "Save|Rabbit")
+	bool bRabbitStayingAtHome = false;
+
+	UPROPERTY(VisibleAnywhere, Category = "Save|Rabbit")
+	bool bPendingDepartureChoice = false;
 
 	UPROPERTY(VisibleAnywhere, Category = "Save|Rabbit")
 	float RabbitHeightCm = 72.0f;

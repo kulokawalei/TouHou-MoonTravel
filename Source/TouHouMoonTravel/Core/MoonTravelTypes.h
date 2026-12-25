@@ -16,13 +16,14 @@ enum class EMoonLoopSegment : uint8
 	FrostyHomewardRoad  UMETA(DisplayName = "寒霜归途")
 };
 
-/** 载具巡航档位 */
+/** 载具巡航档位（燃料消耗越快，车速越快；无燃料时仅能保持与晨昏线同速跑圈） */
 UENUM(BlueprintType)
 enum class EVehicleDriveMode : uint8
 {
-	Stopped     UMETA(DisplayName = "停车驻扎"),
-	SlowFollow  UMETA(DisplayName = "慢速伴行"),
-	Cruise      UMETA(DisplayName = "正常巡航")
+	Stopped          UMETA(DisplayName = "停车驻扎 (0速/0油耗)"),
+	SyncTerminator   UMETA(DisplayName = "随线同速 (50cm/s · 0油耗)"),
+	Cruise           UMETA(DisplayName = "标准巡航 (360cm/s · 中油耗)"),
+	Boost            UMETA(DisplayName = "全速疾驰 (640cm/s · 高油耗)")
 };
 
 /** 拾荒物资分类 */
@@ -98,10 +99,12 @@ UENUM(BlueprintType)
 enum class EMoonMenuMode : uint8
 {
 	None,
+	TitleScreen,     // 开始场景：新游戏 / 继续游戏
+	DepartureChoice, // 回家后再次启程前：选择让小月兔留在家里或跟着出去
 	CampTreehole,    // 露营篝火与情绪树洞面板
 	JournalAlbum,    // 环月手账、拍立得相册与身高刻痕
 	DangoShop,       // 铃瑚 & 清兰玉兔团子补给站
-	CabinInteract    // 车厢内高频微交互（盖毯/换发饰/涂鸦/挂件）
+	CabinInteract    // 车厢内高频微交互（盖毯/换发饰/涂鸦/挂件/应急加油）
 };
 
 /** 设施建造配方与说明 */
@@ -294,10 +297,11 @@ namespace MoonTravelText
 	{
 		switch (Mode)
 		{
-		case EVehicleDriveMode::Stopped:    return FText::FromString(TEXT("停车驻扎"));
-		case EVehicleDriveMode::SlowFollow: return FText::FromString(TEXT("慢速伴行"));
-		case EVehicleDriveMode::Cruise:     return FText::FromString(TEXT("正常巡航"));
-		default:                            return FText::FromString(TEXT("未知"));
+		case EVehicleDriveMode::Stopped:        return FText::FromString(TEXT("停车驻扎 (0速)"));
+		case EVehicleDriveMode::SyncTerminator: return FText::FromString(TEXT("随线同速 (0油耗)"));
+		case EVehicleDriveMode::Cruise:         return FText::FromString(TEXT("标准巡航 (中油耗)"));
+		case EVehicleDriveMode::Boost:          return FText::FromString(TEXT("全速疾驰 (高油耗)"));
+		default:                                return FText::FromString(TEXT("未知"));
 		}
 	}
 

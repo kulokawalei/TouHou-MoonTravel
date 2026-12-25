@@ -49,6 +49,7 @@ public:
 		PromptBrush = MakeShared<FSlateColorBrush>(FLinearColor(0.08f, 0.10f, 0.16f, 0.90f));
 		ThermalEdgeBrush = MakeShared<FSlateColorBrush>(FLinearColor(0.25f, 0.65f, 1.0f, 0.25f));
 
+		const FSlateFontInfo HeroFont = FCoreStyle::GetDefaultFontStyle("Bold", 26);
 		const FSlateFontInfo BigTitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 18);
 		const FSlateFontInfo TitleFont = FCoreStyle::GetDefaultFontStyle("Bold", 14);
 		const FSlateFontInfo BodyFont = FCoreStyle::GetDefaultFontStyle("Regular", 12);
@@ -180,6 +181,27 @@ public:
 							.AutoWrapText(true)
 							.ColorAndOpacity(FLinearColor(0.84f, 0.90f, 0.98f))
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 5.0f, 0.0f, 2.0f))
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SAssignNew(RoverFuelBar, SProgressBar)
+								.Percent(1.0f)
+								.FillColorAndOpacity(FLinearColor(0.98f, 0.72f, 0.25f))
+							]
+						]
+						// 没燃料或随线慢速跑圈时直接显示醒目可点击【跳过这段时间】按钮！
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 8.0f, 0.0f, 0.0f))
+						[
+							SAssignNew(SkipLoopButtonBox, SBox)
+							.Visibility(EVisibility::Collapsed)
+							[
+								MakeActionBtn(TEXT("⏩ 跳过慢速随线跑圈时间，直接回家 [X]"), FOnClicked::CreateLambda([this]() {
+									if (auto* C = GetPlayerChar()) C->SkipSlowLoopTime();
+									return FReply::Handled();
+								}))
+							]
+						]
 					]
 				]
 			]
@@ -212,6 +234,15 @@ public:
 								.Font(BodyFont)
 								.AutoWrapText(true)
 								.ColorAndOpacity(FLinearColor(0.94f, 0.90f, 0.96f))
+							]
+							+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 5.0f, 0.0f, 0.0f))
+							[
+								SNew(SBox).HeightOverride(7.0f)
+								[
+									SAssignNew(RabbitMoodBar, SProgressBar)
+									.Percent(1.0f)
+									.FillColorAndOpacity(FLinearColor(1.0f, 0.62f, 0.80f))
+								]
 							]
 						]
 					]
@@ -297,7 +328,7 @@ public:
 						SNew(STextBlock)
 						.Font(SmallFont)
 						.ColorAndOpacity(FLinearColor(0.75f, 0.80f, 0.88f))
-						.Text(FText::FromString(TEXT("WASD移动 | E交互/上下车 | Q巡航 | H呼唤 | T摸耳 Y喂团子 G伴行 | C车厢互动 V露营树洞 J手账 | Tab+F建11种设施 | R磁带 P拍照 U建家园 | Z沉浸 M静音 F5存")))
+						.Text(FText::FromString(TEXT("WASD移动 | E交互/上下车 | Q切4档速度油耗 | X跳过慢速跑圈 | K家门安排女儿 | H呼唤 | T摸耳 Y喂团子 G伴行 | C车厢 V露营 J手账 | Tab+F设施 | U建家园")))
 					]
 				]
 
@@ -492,6 +523,20 @@ public:
 								return FReply::Handled();
 							}))
 						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f))
+						[
+							MakeActionBtn(TEXT("⛽ 应急提炼燃料（消耗 1 份合金，补充 +30% 燃料）"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->RefuelFromAlloy();
+								return FReply::Handled();
+							}))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f))
+						[
+							MakeActionBtn(TEXT("⏩ 跳过当前慢速随线跑圈时间，直接回到家园 [X]"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->SkipSlowLoopTime();
+								return FReply::Handled();
+							}))
+						]
 						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 12.0f, 0.0f, 0.0f))
 						[
 							MakeActionBtn(TEXT("返回驾驶与探索 [Esc / C]"), FOnClicked::CreateLambda([this]() {
@@ -628,6 +673,125 @@ public:
 					]
 				]
 			]
+
+			// =========================================================================
+			// 11. 开始场景界面（标题菜单：继续游戏 / 新游戏）
+			// =========================================================================
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SAssignNew(TitleScreenPanel, SBorder)
+				.BorderImage(ModalBgBrush.Get())
+				.Padding(FMargin(42.0f, 36.0f))
+				.Visibility(EVisibility::Collapsed)
+				[
+					SNew(SBox).WidthOverride(560.0f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+						[
+							SNew(STextBlock).Font(HeroFont).ColorAndOpacity(FLinearColor(1.0f, 0.90f, 0.65f))
+							.Text(FText::FromString(TEXT("晨昏线上的小月兔")))
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.0f, 6.0f, 0.0f, 20.0f))
+						[
+							SNew(STextBlock).Font(BodyFont).ColorAndOpacity(FLinearColor(0.80f, 0.86f, 0.96f))
+							.Text(FText::FromString(TEXT("TouHou MoonTravel · 月球晨昏线环月公路与情感陪伴")))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 6.0f))
+						[
+							SAssignNew(ContinueGameButton, SButton)
+							.OnClicked(FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->ContinueGameFromTitle();
+								return FReply::Handled();
+							}))
+							.ContentPadding(FMargin(18.0f, 12.0f))
+							[
+								SAssignNew(ContinueButtonText, STextBlock)
+								.Font(TitleFont)
+								.Justification(ETextJustify::Center)
+								.ColorAndOpacity(FLinearColor(0.08f, 0.09f, 0.12f))
+								.Text(FText::FromString(TEXT("▶ 继续游戏")))
+							]
+						]
+						+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center).Padding(FMargin(0.0f, 2.0f, 0.0f, 10.0f))
+						[
+							SAssignNew(SaveSummaryText, STextBlock)
+							.Font(SmallFont)
+							.ColorAndOpacity(FLinearColor(0.70f, 0.78f, 0.90f))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 6.0f))
+						[
+							SNew(SButton)
+							.OnClicked(FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->StartNewGameFromTitle();
+								return FReply::Handled();
+							}))
+							.ContentPadding(FMargin(18.0f, 12.0f))
+							[
+								SNew(STextBlock)
+								.Font(TitleFont)
+								.Justification(ETextJustify::Center)
+								.ColorAndOpacity(FLinearColor(0.08f, 0.09f, 0.12f))
+								.Text(FText::FromString(TEXT("✦ 新游戏（从月面家园出发）")))
+							]
+						]
+					]
+				]
+			]
+
+			// =========================================================================
+			// 12. 回家后再次出发前的【小月兔留家 vs 随行】抉择面板
+			// =========================================================================
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SAssignNew(DepartureModalPanel, SBorder)
+				.BorderImage(ModalBgBrush.Get())
+				.Padding(FMargin(28.0f, 24.0f))
+				.Visibility(EVisibility::Collapsed)
+				[
+					SNew(SBox).WidthOverride(640.0f)
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot().AutoHeight()
+						[
+							SNew(STextBlock).Font(BigTitleFont).ColorAndOpacity(FLinearColor(1.0f, 0.85f, 0.68f))
+							.Text(FText::FromString(TEXT("启程安排 · 这一圈要带小月兔一起出去吗？")))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 8.0f, 0.0f, 16.0f))
+						[
+							SAssignNew(DepartureDescText, STextBlock)
+							.Font(BodyFont)
+							.AutoWrapText(true)
+							.ColorAndOpacity(FLinearColor(0.88f, 0.92f, 0.98f))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 5.0f))
+						[
+							MakeActionBtn(TEXT("🚗 带着小月兔一起出去（女儿开心保心情 | 代价：车载油耗 ×1.45 且定时消耗团子/合金补给）"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->ChooseRabbitOuting(false);
+								return FReply::Handled();
+							}))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 5.0f))
+						[
+							MakeActionBtn(TEXT("🏠 让小月兔留在家里看家（轻装省油省资源 | 代价：外出越久她越思念孤单，持续下降心情）"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->ChooseRabbitOuting(true);
+								return FReply::Handled();
+							}))
+						]
+						+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 12.0f, 0.0f, 0.0f))
+						[
+							MakeActionBtn(TEXT("先在家园多陪她一会儿（暂不出车）[Esc]"), FOnClicked::CreateLambda([this]() {
+								if (auto* C = GetPlayerChar()) C->CloseMenuMode();
+								return FReply::Handled();
+							}))
+						]
+					]
+				]
+			]
 		];
 	}
 
@@ -663,14 +827,35 @@ public:
 
 		if (!Sub || !Player) return;
 
-		// ---- 沉浸挂机巡航陪伴极简模式 [Z] ----
+		// ---- 标题开始场景 & 沉浸挂机巡航极简模式控制 ----
+		const bool bTitleMode = (Player->CurrentMenuMode == EMoonMenuMode::TitleScreen);
 		const bool bAmbient = Player->bAmbientCruiseMode;
-		const EVisibility StandardHudVis = bAmbient ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+		const EVisibility StandardHudVis = (bTitleMode || bAmbient) ? EVisibility::Collapsed : EVisibility::SelfHitTestInvisible;
 		TopBarContainer->SetVisibility(StandardHudVis);
 		LeftTopContainer->SetVisibility(StandardHudVis);
 		RightTopContainer->SetVisibility(StandardHudVis);
 		LeftBottomContainer->SetVisibility(StandardHudVis);
 		BottomKeybarContainer->SetVisibility(StandardHudVis);
+
+		TitleScreenPanel->SetVisibility(bTitleMode ? EVisibility::Visible : EVisibility::Collapsed);
+		if (bTitleMode)
+		{
+			FString SummaryStr;
+			const bool bHasSave = Sub->HasExistingSaveGame(SummaryStr);
+			ContinueGameButton->SetEnabled(bHasSave);
+			SaveSummaryText->SetText(FText::FromString(SummaryStr));
+			AmbientBarContainer->SetVisibility(EVisibility::Collapsed);
+			ThermalEdgeOverlay->SetVisibility(EVisibility::Collapsed);
+			OffscreenArrowBorder->SetVisibility(EVisibility::Collapsed);
+			ContextPromptBorder->SetVisibility(EVisibility::Collapsed);
+			NoticeBorder->SetVisibility(EVisibility::Collapsed);
+			CampModalPanel->SetVisibility(EVisibility::Collapsed);
+			CabinModalPanel->SetVisibility(EVisibility::Collapsed);
+			ShopModalPanel->SetVisibility(EVisibility::Collapsed);
+			JournalModalPanel->SetVisibility(EVisibility::Collapsed);
+			DepartureModalPanel->SetVisibility(EVisibility::Collapsed);
+			return;
+		}
 
 		if (bAmbient)
 		{
@@ -755,17 +940,34 @@ public:
 			const FString ThermalBandStr = Rover->HasThermalField()
 				? FString::Printf(TEXT("已装 (%.1fm)"), Rover->GetThermalFieldRadius() / 100.0f)
 				: TEXT("未安装 (回家升Lv.1解锁)");
+			const FString FuelStatusStr = Rover->IsOutOfFuel()
+				? TEXT("燃料耗尽! 锁死随线同速 50cm/s")
+				: FString::Printf(TEXT("%.0f%% (油耗 %.1f/s%s)"),
+					Rover->FuelPercent,
+					Rover->CurrentFuelBurnRate,
+					Rover->IsCarryingRabbitOutdoors() ? TEXT(" · 载女儿×1.45") : TEXT(""));
+
 			RoverInfoText->SetText(FText::FromString(FString::Printf(
-				TEXT("月球车档位：%s   |   电量：%.0f%%\n车载温度带：%s   |   %s\n♪ 磁带 (%d/%d)：%s"),
+				TEXT("档位：%s | 车速：%.0f cm/s\n燃料：%s\n车载温度带：%s\n♪ 磁带 (%d/%d)：%s"),
 				*MoonTravelText::GetDriveModeDisplayName(Rover->DriveMode).ToString(),
-				Rover->BatteryPercent,
+				Rover->GetCurrentSpeed(),
+				*FuelStatusStr,
 				*ThermalBandStr,
-				Player->bInRover ? TEXT("驾驶中") : TEXT("路侧探索"),
 				Rover->CurrentTapeIndex + 1, Rover->UnlockedTapeCount,
 				*Rover->GetCurrentTapeTitle().ToString())));
+
+			RoverFuelBar->SetPercent(Rover->FuelPercent / FMath::Max(1.0f, Rover->MaxFuelPercent));
+			RoverFuelBar->SetFillColorAndOpacity(Rover->IsOutOfFuel()
+				? FLinearColor(0.95f, 0.25f, 0.22f)
+				: FLinearColor(0.98f, 0.72f, 0.25f));
+
+			// 无燃料被迫随线慢速跑圈，或在车内远离家园处于随线同速模式时，亮出醒目可点击【跳过这段时间】按钮！
+			const bool bShowSkipBtn = !Sub->IsLocationAtHome(Rover->GetActorLocation())
+				&& (Rover->IsOutOfFuel() || (Player->bInRover && Rover->DriveMode == EVehicleDriveMode::SyncTerminator));
+			SkipLoopButtonBox->SetVisibility(bShowSkipBtn ? EVisibility::Visible : EVisibility::Collapsed);
 		}
 
-		// ---- 3. 右上角小月兔情感成长卡片 ----
+		// ---- 3. 右上角小月兔情感成长卡片（含心情值进度条与留家/随行状态）----
 		if (Rabbit)
 		{
 			RabbitHeaderText->SetText(FText::FromString(FString::Printf(
@@ -775,19 +977,28 @@ public:
 
 			if (Rabbit->GrowthStage == ERabbitGrowthStage::NotFound)
 			{
-				RabbitStatsText->SetText(FText::FromString(TEXT("线索：开着月球车向右驶入【静海旧港】，路边废墟里传来微弱的长耳朵动静…")));
+				RabbitStatsText->SetText(FText::FromString(TEXT("线索：开着月球车从家园向右驶入【静海旧港】，路边废墟里传来微弱的长耳朵动静…")));
+				RabbitMoodBar->SetVisibility(EVisibility::Collapsed);
 			}
 			else
 			{
-				const FString SleepTag = Rabbit->bBlanketTucked ? TEXT("盖着暖毯安睡中") : (Rabbit->bIsSleepy ? TEXT("正在副驾打瞌睡(按C盖毯!)") : (Rabbit->bStayingInRover ? TEXT("车里泡茶看家") : TEXT("穿着小宇航服伴行拾荒")));
+				RabbitMoodBar->SetVisibility(EVisibility::HitTestInvisible);
+				RabbitMoodBar->SetPercent(Rabbit->MoodPercent / 100.0f);
+				RabbitMoodBar->SetFillColorAndOpacity(Rabbit->MoodPercent < 50.0f
+					? FLinearColor(0.55f, 0.65f, 0.96f)
+					: FLinearColor(1.0f, 0.62f, 0.80f));
+
+				const FString LocTag = Rabbit->bStayingAtHome
+					? TEXT("独自留在家里看家（随外出时间掉心情）")
+					: (Rabbit->bBlanketTucked ? TEXT("副驾盖暖毯安睡中") : (Rabbit->bIsSleepy ? TEXT("副驾打瞌睡(按C盖毯)") : (Rabbit->bStayingInRover ? TEXT("随车同行 · 油耗×1.45") : TEXT("穿着小宇航服伴行拾荒"))));
 				RabbitStatsText->SetText(FText::FromString(FString::Printf(
-					TEXT("身高刻痕：%.1f cm   |   亲密度：%d\n性格映射：%s   |   发饰：%s\n状态：%s   |   拍立得：%d 张"),
+					TEXT("心情：%.0f%%  |  身高：%.1f cm  |  亲密度：%d\n性格：%s  |  发饰：%s\n状态：%s"),
+					Rabbit->MoodPercent,
 					Rabbit->HeightCm,
 					Rabbit->AffectionPoints,
 					*MoonTravelText::GetPersonalityDisplayName(Rabbit->GetPersonalityBias()).ToString(),
 					*MoonTravelText::GetAccessoryDisplayName(Rabbit->EquippedAccessory).ToString(),
-					*SleepTag,
-					Player->PolaroidAlbum.Num())));
+					*LocTag)));
 			}
 
 			if (Rabbit->BubbleDisplayTimer > 0.0f && !Rabbit->LatestBubbleText.IsEmpty())
@@ -839,11 +1050,19 @@ public:
 		// ---- 6. 视野外月球车方向箭头 ----
 		UpdateOffscreenRoverIndicator(PC, Player, Rover, Rabbit, AllottedGeometry);
 
-		// ---- 7. 刷新 4 套模态交互面板可见性与内容 ----
+		// ---- 7. 刷新模态交互面板可见性与内容 ----
 		CampModalPanel->SetVisibility(Player->CurrentMenuMode == EMoonMenuMode::CampTreehole ? EVisibility::Visible : EVisibility::Collapsed);
 		CabinModalPanel->SetVisibility(Player->CurrentMenuMode == EMoonMenuMode::CabinInteract ? EVisibility::Visible : EVisibility::Collapsed);
 		ShopModalPanel->SetVisibility(Player->CurrentMenuMode == EMoonMenuMode::DangoShop ? EVisibility::Visible : EVisibility::Collapsed);
 		JournalModalPanel->SetVisibility(Player->CurrentMenuMode == EMoonMenuMode::JournalAlbum ? EVisibility::Visible : EVisibility::Collapsed);
+		DepartureModalPanel->SetVisibility(Player->CurrentMenuMode == EMoonMenuMode::DepartureChoice ? EVisibility::Visible : EVisibility::Collapsed);
+
+		if (Player->CurrentMenuMode == EMoonMenuMode::DepartureChoice && Rabbit)
+		{
+			DepartureDescText->SetText(FText::FromString(FString::Printf(
+				TEXT("%s正站在温暖的家园穹顶门口看着你准备发车（当前心情：%.0f%%）。\n在家门口随时按 [K] 也可以重新调整决定哦："),
+				*Rabbit->RabbitName.ToString(), Rabbit->MoodPercent)));
+		}
 
 		if (Player->CurrentMenuMode == EMoonMenuMode::CampTreehole)
 		{
@@ -1038,9 +1257,12 @@ private:
 	TSharedPtr<STextBlock> TempHeaderText;
 	TSharedPtr<SProgressBar> SuitComfortBar;
 	TSharedPtr<STextBlock> RoverInfoText;
+	TSharedPtr<SProgressBar> RoverFuelBar;
+	TSharedPtr<SBox> SkipLoopButtonBox;
 
 	TSharedPtr<STextBlock> RabbitHeaderText;
 	TSharedPtr<STextBlock> RabbitStatsText;
+	TSharedPtr<SProgressBar> RabbitMoodBar;
 	TSharedPtr<SBorder> RabbitBubbleBorder;
 	TSharedPtr<STextBlock> RabbitBubbleText;
 
@@ -1067,6 +1289,14 @@ private:
 
 	TSharedPtr<SBorder> JournalModalPanel;
 	TSharedPtr<STextBlock> JournalDumpText;
+
+	TSharedPtr<SBorder> TitleScreenPanel;
+	TSharedPtr<SButton> ContinueGameButton;
+	TSharedPtr<STextBlock> ContinueButtonText;
+	TSharedPtr<STextBlock> SaveSummaryText;
+
+	TSharedPtr<SBorder> DepartureModalPanel;
+	TSharedPtr<STextBlock> DepartureDescText;
 };
 
 void AMoonTravelHUD::BeginPlay()

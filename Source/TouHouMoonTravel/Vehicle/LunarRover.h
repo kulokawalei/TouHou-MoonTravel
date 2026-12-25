@@ -32,13 +32,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	EVehicleDriveMode DriveMode = EVehicleDriveMode::Stopped;
 
-	/** 慢速伴行速度 (cm/s) —— 与 12 分钟月球日晨昏线 (50 cm/s) 1:1 完美同速！ */
+	/** 随线同速 (cm/s) —— 无燃料时的保底速度，与晨昏线移速 (50 cm/s) 完全一致且 0 油耗 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
-	float SlowFollowSpeed = 50.0f;
+	float SyncSpeed = 50.0f;
 
-	/** 正常巡航速度 (cm/s) —— 可迅速追上移动中的晨昏线或超前停在宜居带前缘慢慢收集 */
+	/** 标准巡航速度 (cm/s) —— 中等油耗 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
-	float CruiseSpeed = 540.0f;
+	float CruiseSpeed = 360.0f;
+
+	/** 全速疾驰速度 (cm/s) —— 高油耗、跑得最快 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
+	float BoostSpeed = 640.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Drive")
 	float ManualThrottleInput = 0.0f;
@@ -47,18 +51,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Thermal")
 	bool bHasThermalField = false;
 
-	/** 解锁后的恒温保护带半径 (cm)，初始为 0 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Thermal")
 	float ThermalFieldRadius = 0.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Power")
-	float BatteryPercent = 100.0f;
+	/** 燃料余量 (0~100)：燃料消耗越快跑得越快；燃料归 0 时强制只能保持与晨昏线同速 (50 cm/s) 跑圈 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Fuel")
+	float FuelPercent = 100.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Power")
-	float MaxBatteryPercent = 100.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Fuel")
+	float MaxFuelPercent = 100.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Power")
-	float BatteryDrainPerSec = 0.22f;
+	/** 当前实时燃料消耗速率 (单位/秒)，供 HUD 直观展示 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Fuel")
+	float CurrentFuelBurnRate = 0.0f;
+
+	/** 带着小月兔出门时的燃料消耗倍率 (+45% 车厢维生与载重消耗) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Fuel")
+	float RabbitCompanionFuelMultiplier = 1.45f;
+
+	/** 带着小月兔出门时，每隔多少秒消耗 1 份旅途补给资源（优先吃 1 颗月见团子，其次 1 份合金维护） */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rover|Fuel")
+	float CompanionSupplyIntervalSec = 45.0f;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Rover|Radio")
 	int32 CurrentTapeIndex = 0;
@@ -111,8 +124,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Rover|Interaction")
 	FText DoodleOnFoggyWindow();
 
-	UFUNCTION(BlueprintCallable, Category = "Rover|Power")
-	void RechargeBattery(float Amount = 100.0f);
+	UFUNCTION(BlueprintCallable, Category = "Rover|Fuel")
+	void Refuel(float Amount = 100.0f);
+
+	UFUNCTION(BlueprintPure, Category = "Rover|Fuel")
+	bool IsOutOfFuel() const { return FuelPercent <= 0.1f; }
+
+	/** 带着小月兔出门时是否处于额外油耗/补给消耗状态 */
+	UFUNCTION(BlueprintPure, Category = "Rover|Fuel")
+	bool IsCarryingRabbitOutdoors() const;
 
 	/** 解锁或扩大车载恒温保护带（家园升级后才开始提供温度带！） */
 	UFUNCTION(BlueprintCallable, Category = "Rover|Thermal")
@@ -177,6 +197,8 @@ protected:
 	float CurrentSpeed = 0.0f;
 	float HornFlashTimer = 0.0f;
 	int32 DoodleCounter = 0;
+	float CompanionSupplyTimer = 0.0f;
+	bool bNotifiedOutOfFuel = false;
 
 	void UpdateVisuals(float DeltaTime);
 };

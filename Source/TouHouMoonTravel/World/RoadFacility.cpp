@@ -174,9 +174,9 @@ FText ARoadFacility::InteractWithFacility(AMoonTravelCharacter* Player)
 	case EFacilityType::SolarCharger:
 		if (Sub && Sub->GetRover())
 		{
-			Sub->GetRover()->RechargeBattery(100.0f);
+			Sub->GetRover()->Refuel(100.0f);
 			bHasPendingReward = false;
-			BaseResult = TEXT("月昼蓄能桩将漫长白昼晒满的太阳能量注入了月球车！电量已恢复 100%！");
+			BaseResult = TEXT("月昼蓄能桩将漫长白昼蓄满的能源注入月球车！燃料已恢复 100%！");
 		}
 		break;
 

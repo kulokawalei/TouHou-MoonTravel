@@ -131,12 +131,14 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
 
 	// 方案 A 导演级动态呼吸镜头：
+	// - 开始标题场景：-40° 温柔构图展现家园穹顶与蓝地球
 	// - 拾荒探索：-52° 清晰俯斜，看清上下白线与废墟
 	// - 上车巡航：-44° 公路电影构图，车体与小月兔车窗侧影极佳
 	// - 露营/沉浸陪伴：-38° 温柔低平视角，拉近陪伴感与蓝地球天幕
-	const bool bIntimateMood = bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
+	const bool bTitleView = (CurrentMenuMode == EMoonMenuMode::TitleScreen);
+	const bool bIntimateMood = bTitleView || bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
 	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -44.0f : -52.0f);
-	const float DesiredOrthoWidth = bAmbientCruiseMode ? 3600.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? 3350.0f : 2750.0f));
+	const float DesiredOrthoWidth = bTitleView ? 3050.0f : (bAmbientCruiseMode ? 3600.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2150.0f : (bInRover ? 3350.0f : 2750.0f)));
 
 	FRotator CurBoomRot = CameraBoom->GetRelativeRotation();
 	CurBoomRot.Pitch = FMath::FInterpTo(CurBoomRot.Pitch, DesiredPitch, DeltaTime, 3.2f);
@@ -527,6 +529,19 @@ void AMoonTravelCharacter::ToggleEnterExitRover()
 
 	if (!bInRover)
 	{
+		// 若已捡到小月兔且跑完一圈回到家，在准备再次上车出门时先弹出【留家 vs 随行】抉择面板！
+		if (Sub->bPendingDepartureChoice && Sub->IsLocationAtHome(GetActorLocation()))
+		{
+			if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+			{
+				if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+				{
+					OpenMenuMode(EMoonMenuMode::DepartureChoice);
+					return;
+				}
+			}
+		}
+
 		if (ActiveCampTent)
 		{
 			ActiveCampTent->Destroy();
@@ -538,7 +553,7 @@ void AMoonTravelCharacter::ToggleEnterExitRover()
 		GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		SetActorHiddenInGame(true);
 		SetActorLocation(Rover->GetActorLocation() + FVector(0.0f, 0.0f, 120.0f));
-		ShowNotice(FText::FromString(TEXT("已进入温暖的月球车！按 [Q] 巡航 / [C] 车厢微交互 / [Z] 沉浸挂机陪伴。")), 4.5f);
+		ShowNotice(FText::FromString(TEXT("已进入月球车！[Q] 切 4 档速度/油耗（无燃料时按 [X] 可跳过慢速跑圈） / [C] 车厢互动。")), 5.5f);
 	}
 	else
 	{
@@ -974,6 +989,114 @@ void AMoonTravelCharacter::ShopBuyRoverCharm(int32 CharmSlot)
 	if (Sub) Sub->SaveJourneyToDisk(this);
 }
 
+void AMoonTravelCharacter::StartNewGameFromTitle()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		Sub->StartFreshNewGame(this);
+	}
+}
+
+void AMoonTravelCharacter::ContinueGameFromTitle()
+{
+	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (Sub->LoadJourneyFromDisk(this))
+		{
+			CloseMenuMode();
+			ShowNotice(FText::FromString(FString::Printf(TEXT("欢迎回来！已读取月球第 %d 日存档~"), Sub->CurrentCycle)), 6.5f);
+		}
+		else
+		{
+			ShowNotice(FText::FromString(TEXT("暂无本地存档，请点击【新游戏】开启第一趟环月之旅！")), 4.5f);
+		}
+	}
+}
+
+void AMoonTravelCharacter::ChooseRabbitOuting(bool bStayAtHome)
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	if (!Sub) return;
+
+	Sub->bPendingDepartureChoice = false;
+	if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+	{
+		const FText Reply = Rabbit->SetStayingAtHome(bStayAtHome);
+		ShowNotice(Reply, 7.5f);
+	}
+
+	CloseMenuMode();
+
+	// 选好启程安排后，顺手帮玩家坐进月球车准备出发！
+	if (!bInRover)
+	{
+		ToggleEnterExitRover();
+	}
+	Sub->SaveJourneyToDisk(this);
+}
+
+void AMoonTravelCharacter::OpenDepartureChoiceAtHome()
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	if (!Sub) return;
+
+	if (!Sub->IsLocationAtHome(GetActorLocation()))
+	{
+		ShowNotice(FText::FromString(TEXT("只有在【家园穹顶】附近时，才能安排小月兔留在家还是跟着出去哦~")), 4.5f);
+		return;
+	}
+	if (!Sub->GetCompanion() || Sub->GetCompanion()->GrowthStage == ERabbitGrowthStage::NotFound)
+	{
+		ShowNotice(FText::FromString(TEXT("还没在静海旧港捡到小月兔哦，先开车向右探索迎接她吧！")), 4.5f);
+		return;
+	}
+	OpenMenuMode(EMoonMenuMode::DepartureChoice);
+}
+
+void AMoonTravelCharacter::SkipSlowLoopTime()
+{
+	if (CurrentMenuMode == EMoonMenuMode::TitleScreen) return;
+
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
+	if (!Sub || !Rover) return;
+
+	if (Sub->IsLocationAtHome(Rover->GetActorLocation()) && Rover->GetActorLocation().X < 1800.0f)
+	{
+		ShowNotice(FText::FromString(TEXT("车子现在就在家园门口呢，先启程出发再探索吧~")), 4.0f);
+		return;
+	}
+
+	CloseMenuMode();
+	const FText Summary = Sub->SkipRemainingLoopAtTerminatorSpeed(this);
+	if (!Summary.IsEmpty())
+	{
+		ShowNotice(Summary, 9.5f);
+	}
+}
+
+void AMoonTravelCharacter::RefuelFromAlloy()
+{
+	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
+	ALunarRover* Rover = Sub ? Sub->GetRover() : nullptr;
+	if (!Rover) return;
+
+	if (Rover->FuelPercent >= 99.5f)
+	{
+		ShowNotice(FText::FromString(TEXT("油箱已经是满的啦！")), 3.5f);
+		return;
+	}
+	if (!Inventory.Spend(1, 0, 0))
+	{
+		ShowNotice(FText::FromString(TEXT("合金废料不足！至少需要 1 份合金才能应急提炼燃料。")), 4.5f);
+		return;
+	}
+
+	Rover->Refuel(30.0f);
+	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>()) Audio->PlayPickupChime();
+	ShowNotice(FText::FromString(FString::Printf(TEXT("用 1 份合金提炼了应急燃料！当前燃料：%.0f%%"), Rover->FuelPercent)), 4.5f);
+}
+
 void AMoonTravelCharacter::ToggleAmbientCruiseMode()
 {
 	CloseMenuMode();
@@ -990,9 +1113,9 @@ void AMoonTravelCharacter::ToggleAmbientCruiseMode()
 		}
 		if (Rover)
 		{
-			Rover->SetDriveMode(EVehicleDriveMode::SlowFollow);
+			Rover->SetDriveMode(EVehicleDriveMode::SyncTerminator);
 		}
-		ShowNotice(FText::FromString(TEXT("进入【沉浸挂机巡航陪伴模式】— 放空听东方八音盒，随时按 [Z] 恢复完整界面")), 6.0f);
+		ShowNotice(FText::FromString(TEXT("进入【沉浸挂机巡航陪伴模式】— 0 油耗随晨昏线同步慢行，按 [Z] 恢复完整界面")), 6.0f);
 	}
 	else
 	{

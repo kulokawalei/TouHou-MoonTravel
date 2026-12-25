@@ -4,9 +4,11 @@
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Companion/MoonRabbitCompanion.h"
+#include "Player/MoonTravelCharacter.h"
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Kismet/GameplayStatics.h"
 #include "Engine/World.h"
 
 ALunarRover::ALunarRover()
@@ -119,50 +121,144 @@ void ALunarRover::Tick(float DeltaTime)
 	UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>();
 	if (!Sub) return;
 
+	// 打开标题界面或模态面板时，月球车暂停行驶与耗油
+	if (Sub->bPauseTerminatorMotion)
+	{
+		CurrentSpeed = 0.0f;
+		CurrentFuelBurnRate = 0.0f;
+		return;
+	}
+
+	// 随线速度始终严格对齐晨昏线移动速度
+	SyncSpeed = Sub->TerminatorMoveSpeed;
+
+	// ---- 1. 根据档位与手动油门计算期望速度与对应油耗（油耗越高跑得越快！）----
 	float TargetSpeed = 0.0f;
+	float BaseFuelBurn = 0.0f;
+
 	switch (DriveMode)
 	{
-	case EVehicleDriveMode::Stopped:    TargetSpeed = 0.0f; break;
-	case EVehicleDriveMode::SlowFollow: TargetSpeed = SlowFollowSpeed; break;
-	case EVehicleDriveMode::Cruise:     TargetSpeed = CruiseSpeed; break;
+	case EVehicleDriveMode::Stopped:
+		TargetSpeed = 0.0f;
+		BaseFuelBurn = 0.0f;
+		break;
+	case EVehicleDriveMode::SyncTerminator:
+		TargetSpeed = SyncSpeed;
+		BaseFuelBurn = 0.0f; // 随晨昏线同速 0 油耗
+		break;
+	case EVehicleDriveMode::Cruise:
+		TargetSpeed = CruiseSpeed;
+		BaseFuelBurn = 1.45f; // 中油耗中高速
+		break;
+	case EVehicleDriveMode::Boost:
+		TargetSpeed = BoostSpeed;
+		BaseFuelBurn = 3.40f; // 高油耗全速疾驰
+		break;
 	}
 
 	if (bPlayerInside && FMath::Abs(ManualThrottleInput) > 0.05f)
 	{
-		TargetSpeed = ManualThrottleInput > 0.0f
-			? FMath::Max(TargetSpeed, CruiseSpeed * 1.35f * ManualThrottleInput)
-			: CruiseSpeed * 0.65f * ManualThrottleInput;
+		if (ManualThrottleInput > 0.0f)
+		{
+			TargetSpeed = FMath::Max(TargetSpeed, BoostSpeed * ManualThrottleInput);
+			BaseFuelBurn = FMath::Max(BaseFuelBurn, 3.40f * ManualThrottleInput);
+		}
+		else
+		{
+			TargetSpeed = CruiseSpeed * 0.65f * ManualThrottleInput;
+			BaseFuelBurn = 1.10f;
+		}
 	}
 
-	if (BatteryPercent <= 1.0f && FMath::Abs(TargetSpeed) > SlowFollowSpeed * 0.7f)
+	// ---- 2. 没有燃料时：强制限制只能保持与晨昏线一样的速度跑圈（0 油耗）！----
+	if (FuelPercent <= 0.1f)
 	{
-		TargetSpeed = FMath::Sign(TargetSpeed) * SlowFollowSpeed * 0.7f;
+		BaseFuelBurn = 0.0f;
+		if (TargetSpeed > SyncSpeed)
+		{
+			TargetSpeed = SyncSpeed;
+			if (!bNotifiedOutOfFuel)
+			{
+				bNotifiedOutOfFuel = true;
+				if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+				{
+					Player->ShowNotice(FText::FromString(TEXT("燃料已耗尽！目前只能以与晨昏线相同的速度跑圈——可随时点击屏幕【跳过这段时间】按钮或按 [X] 直接回到家园！")), 9.0f);
+				}
+			}
+		}
+		else if (TargetSpeed < -SyncSpeed)
+		{
+			TargetSpeed = -SyncSpeed;
+		}
+	}
+	else
+	{
+		bNotifiedOutOfFuel = false;
+	}
+
+	// ---- 3. 若带着小月兔出门：增加燃料消耗速度 (×1.45) + 定时消耗车内补给资源！----
+	const bool bCarryingRabbit = IsCarryingRabbitOutdoors();
+	const float FuelMult = bCarryingRabbit ? RabbitCompanionFuelMultiplier : 1.0f;
+	CurrentFuelBurnRate = BaseFuelBurn * FuelMult;
+
+	if (CurrentFuelBurnRate > 0.0f)
+	{
+		FuelPercent = FMath::Clamp(FuelPercent - CurrentFuelBurnRate * DeltaTime, 0.0f, MaxFuelPercent);
+	}
+
+	// 带着小月兔在外面旅行时，每隔 CompanionSupplyIntervalSec 消耗少量补给（团子或合金维护）
+	if (bCarryingRabbit && !Sub->IsLocationAtHome(GetActorLocation()))
+	{
+		CompanionSupplyTimer += DeltaTime;
+		if (CompanionSupplyTimer >= CompanionSupplyIntervalSec)
+		{
+			CompanionSupplyTimer = 0.0f;
+			if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+			{
+				if (Player->Inventory.DangoCount > 0)
+				{
+					Player->Inventory.DangoCount--;
+					Player->ShowNotice(FText::FromString(TEXT("【随行补给】小月兔在车厢里吃了 1 串月见团子，开心地晃了晃长耳朵~（心情 +4%）")), 5.0f);
+					if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+					{
+						Rabbit->AdjustMood(4.0f);
+					}
+				}
+				else if (Player->Inventory.BasicAlloy > 0)
+				{
+					Player->Inventory.BasicAlloy--;
+					Player->ShowNotice(FText::FromString(TEXT("【随行维生消耗】消耗 1 份合金维持车厢供暖，让随行的小月兔暖暖的。")), 5.0f);
+				}
+				else if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+				{
+					Rabbit->AdjustMood(-5.0f);
+					Rabbit->SayBubble(FText::FromString(TEXT("肚子咕噜叫了…不过没关系，我裹紧毯子再坚持一会儿，等路边捡到东西就好啦。")), 6.5f);
+				}
+			}
+		}
+	}
+
+	// 回到家园穹顶附近自动缓慢加满燃料
+	FVector Loc = GetActorLocation();
+	if (Sub->IsLocationAtHome(Loc) && CurrentSpeed < 30.0f)
+	{
+		FuelPercent = FMath::Clamp(FuelPercent + 22.0f * DeltaTime, 0.0f, MaxFuelPercent);
 	}
 
 	CurrentSpeed = FMath::FInterpTo(CurrentSpeed, TargetSpeed, DeltaTime, 4.5f);
 
-	// 严格沿红线 (Y = 0) 行驶；不再控制晨昏线位置，由晨昏线自主持续移动！
-	FVector Loc = GetActorLocation();
 	Loc.X += CurrentSpeed * DeltaTime;
 	Loc.Y = 0.0f;
 	Loc.Z = 0.0f;
 
-	if (FMath::Abs(CurrentSpeed) > 10.0f)
-	{
-		BatteryPercent = FMath::Clamp(BatteryPercent - BatteryDrainPerSec * DeltaTime, 0.0f, MaxBatteryPercent);
-	}
-	if (Loc.X < 900.0f || Loc.X > Sub->LoopLength - 900.0f)
-	{
-		BatteryPercent = FMath::Clamp(BatteryPercent + 15.0f * DeltaTime, 0.0f, MaxBatteryPercent);
-	}
-
 	// 绕月跑完一整圈回到 X=0 家园穹顶
 	if (Loc.X >= Sub->LoopLength)
 	{
-		Loc.X -= Sub->LoopLength;
+		Loc.X = 480.0f;
 		SetActorLocation(Loc);
+		SetDriveMode(EVehicleDriveMode::Stopped);
+		Refuel(100.0f);
 		Sub->CompleteMoonCycle();
-		RechargeBattery(100.0f);
 	}
 	else if (Loc.X < 0.0f)
 	{
@@ -174,7 +270,7 @@ void ALunarRover::Tick(float DeltaTime)
 		SetActorLocation(Loc);
 	}
 
-	if (bPlayerInside && CurrentSpeed > 40.0f)
+	if (bPlayerInside && CurrentSpeed > 40.0f && bCarryingRabbit)
 	{
 		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
 		{
@@ -229,11 +325,19 @@ void ALunarRover::SetDriveMode(EVehicleDriveMode NewMode)
 
 void ALunarRover::CycleDriveMode()
 {
+	// 若燃料耗尽，只能在【停车】和【随线同速 (0油耗)】间切换
+	if (IsOutOfFuel())
+	{
+		SetDriveMode(DriveMode == EVehicleDriveMode::Stopped ? EVehicleDriveMode::SyncTerminator : EVehicleDriveMode::Stopped);
+		return;
+	}
+
 	switch (DriveMode)
 	{
-	case EVehicleDriveMode::Stopped:    SetDriveMode(EVehicleDriveMode::SlowFollow); break;
-	case EVehicleDriveMode::SlowFollow: SetDriveMode(EVehicleDriveMode::Cruise); break;
-	case EVehicleDriveMode::Cruise:     SetDriveMode(EVehicleDriveMode::Stopped); break;
+	case EVehicleDriveMode::Stopped:        SetDriveMode(EVehicleDriveMode::SyncTerminator); break;
+	case EVehicleDriveMode::SyncTerminator: SetDriveMode(EVehicleDriveMode::Cruise); break;
+	case EVehicleDriveMode::Cruise:         SetDriveMode(EVehicleDriveMode::Boost); break;
+	case EVehicleDriveMode::Boost:          SetDriveMode(EVehicleDriveMode::Stopped); break;
 	}
 }
 
@@ -350,9 +454,25 @@ FText ALunarRover::DoodleOnFoggyWindow()
 	return Reply;
 }
 
-void ALunarRover::RechargeBattery(float Amount)
+void ALunarRover::Refuel(float Amount)
 {
-	BatteryPercent = FMath::Clamp(BatteryPercent + Amount, 0.0f, MaxBatteryPercent);
+	FuelPercent = FMath::Clamp(FuelPercent + Amount, 0.0f, MaxFuelPercent);
+	if (FuelPercent > 1.0f)
+	{
+		bNotifiedOutOfFuel = false;
+	}
+}
+
+bool ALunarRover::IsCarryingRabbitOutdoors() const
+{
+	if (const UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
+	{
+		if (const AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		{
+			return Rabbit->GrowthStage != ERabbitGrowthStage::NotFound && !Rabbit->bStayingAtHome;
+		}
+	}
+	return false;
 }
 
 void ALunarRover::UpgradeThermalField(float TargetOrBonusRadius)

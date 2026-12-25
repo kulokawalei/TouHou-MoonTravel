@@ -38,9 +38,9 @@ void AMoonTravelGameMode::BeginPlay()
 
 AActor* AMoonTravelGameMode::ChoosePlayerStart_Implementation(AController* Player)
 {
-	// 始终确保玩家出生在起点家园旁（靠近月球车，站在平坦月面上）
+	// 玩家初始时稳稳站在温馨的月面家园穹顶门口！
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	APlayerStart* Start = GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(520.0f, 300.0f, 110.0f), FRotator::ZeroRotator, Params);
+	APlayerStart* Start = GetWorld()->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), FVector(180.0f, -210.0f, 100.0f), FRotator::ZeroRotator, Params);
 	return Start ? Start : Super::ChoosePlayerStart_Implementation(Player);
 }

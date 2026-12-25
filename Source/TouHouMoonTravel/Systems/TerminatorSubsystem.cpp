@@ -19,8 +19,10 @@ void UTerminatorSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	CurrentCycle = 1;
 	TerminatorMoveSpeed = (MoonDayDurationSeconds > 1.0f) ? (LoopLength / MoonDayDurationSeconds) : 50.0f;
-	// 开局让玩家刚好位于宜居带偏前 1/3 处，第一时间拥有超过 1 分半钟的从容收集与整备窗口！
-	TerminatorCenterX = 0.0f;
+	// 开局先停留在标题开始场景，暂停晨昏线移动，玩家点击【新游戏/继续游戏】后再开始流逝！
+	bPauseTerminatorMotion = true;
+	bPendingDepartureChoice = false;
+	TerminatorCenterX = 480.0f;
 
 	AddJournalEntry(
 		FText::FromString(TEXT("启程 · 追逐流动的月球日晨昏线")),
@@ -141,6 +143,11 @@ void UTerminatorSubsystem::CompleteMoonCycle()
 	if (AMoonRabbitCompanion* Companion = RegisteredCompanion.Get())
 	{
 		Companion->OnCycleCompleted(CurrentCycle);
+		// 捡到小月兔并跑完一圈回家后，下次准备再次出门前弹出【留家 vs 随行】抉择！
+		if (Companion->GrowthStage != ERabbitGrowthStage::NotFound)
+		{
+			bPendingDepartureChoice = true;
+		}
 	}
 
 	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get())
@@ -354,6 +361,139 @@ float UTerminatorSubsystem::EvaluateTemperatureAtLocation(const FVector& WorldLo
 	return FMath::Lerp(ComfortableTempC, NightExtremeTempC, AlphaX);
 }
 
+bool UTerminatorSubsystem::IsLocationAtHome(const FVector& WorldLocation) const
+{
+	if (const AHomeDomeBase* Dome = RegisteredHomeDome.Get())
+	{
+		const float DistStart = FVector::Dist2D(WorldLocation, Dome->GetActorLocation());
+		const float DistEnd = FVector::Dist2D(WorldLocation, FVector(LoopLength, Dome->GetActorLocation().Y, 0.0f));
+		return (DistStart <= Dome->GetSafeRadius() + 260.0f) || (DistEnd <= Dome->GetSafeRadius() + 260.0f);
+	}
+	return WorldLocation.X <= 1200.0f;
+}
+
+FText UTerminatorSubsystem::SkipRemainingLoopAtTerminatorSpeed(AMoonTravelCharacter* Player)
+{
+	ALunarRover* Rover = RegisteredRover.Get();
+	if (!Rover || !Player) return FText::GetEmpty();
+
+	const float CurrentX = Rover->GetActorLocation().X;
+	const float RemainingDist = FMath::Max(0.0f, LoopLength - CurrentX);
+	const float SyncSpeed = FMath::Max(1.0f, TerminatorMoveSpeed);
+	const float SkippedSeconds = RemainingDist / SyncSpeed;
+
+	FString RabbitOutcome;
+	if (AMoonRabbitCompanion* Rabbit = RegisteredCompanion.Get())
+	{
+		if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound && Rabbit->bStayingAtHome)
+		{
+			const float MoodLost = Rabbit->ApplyAwayTimeMoodDecay(SkippedSeconds);
+			RabbitOutcome = FString::Printf(TEXT(" 独自在家的女儿等太久，心情下降了 %.0f 点（现 %.0f%%），快回屋抱抱她吧！"),
+				MoodLost, Rabbit->MoodPercent);
+		}
+		else if (Rabbit->GrowthStage != ERabbitGrowthStage::NotFound)
+		{
+			Rabbit->AddQuietCompanyTime(SkippedSeconds * 0.25f);
+			RabbitOutcome = TEXT(" 小月兔乖乖蜷在副驾陪你听八音盒，一起随晨昏线平安晃回了家园！");
+		}
+	}
+
+	const FVector HomeParkLoc(480.0f, 0.0f, 0.0f);
+	Rover->SetActorLocation(HomeParkLoc);
+	Rover->SetDriveMode(EVehicleDriveMode::Stopped);
+	Rover->Refuel(100.0f);
+	SetTerminatorCenter(480.0f);
+
+	if (Player->bInRover) Player->ToggleEnterExitRover();
+	Player->SetActorLocation(FVector(180.0f, -210.0f, 100.0f));
+	Player->SuitComfortPercent = 100.0f;
+
+	CompleteMoonCycle();
+
+	const int32 Mins = FMath::FloorToInt(SkippedSeconds / 60.0f);
+	const int32 Secs = FMath::FloorToInt(FMath::Fmod(SkippedSeconds, 60.0f));
+	return FText::FromString(FString::Printf(
+		TEXT("已跳过慢速随线跑圈 %d分%02d秒（剩余 %.0fm），平安回到家园并加满燃料！%s"),
+		Mins, Secs, RemainingDist / 100.0f, *RabbitOutcome));
+}
+
+bool UTerminatorSubsystem::HasExistingSaveGame(FString& OutSummaryText) const
+{
+	if (!UGameplayStatics::DoesSaveGameExist(SaveSlotName, 0))
+	{
+		OutSummaryText = TEXT("暂无本地存档");
+		return false;
+	}
+	if (UMoonTravelSaveGame* SaveObj = Cast<UMoonTravelSaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, 0)))
+	{
+		const FString StageStr = MoonTravelText::GetGrowthStageDisplayName(SaveObj->RabbitStage).ToString();
+		OutSummaryText = FString::Printf(TEXT("月球第 %d 日 | 家园 Lv.%d | 设施 %d 座 | %s"),
+			SaveObj->CurrentCycle, SaveObj->HomeLevel, SaveObj->SavedFacilities.Num(), *StageStr);
+		return true;
+	}
+	OutSummaryText = TEXT("本地存档可用");
+	return true;
+}
+
+void UTerminatorSubsystem::StartFreshNewGame(AMoonTravelCharacter* Player)
+{
+	ResetSaveSlot();
+
+	CurrentCycle = 1;
+	TerminatorCenterX = 480.0f;
+	bPauseTerminatorMotion = false;
+	bPendingDepartureChoice = false;
+	LastRecordedMood = EPlayerMoodTag::None;
+	BambooStoriesUnlocked = 1;
+	ReisenStoryProgress = 0;
+	bMetSecretSealingClub = false;
+	RadioArchive.Empty();
+	JournalEntries.Empty();
+	AddJournalEntry(
+		FText::FromString(TEXT("启程 · 从月面家园出发")),
+		FText::FromString(TEXT("今天整理好行囊，从家园穹顶启程追逐流动的晨昏线！车里还没装恒温保护带，得规划好燃料与收集节奏。"))
+	);
+
+	for (int32 i = RegisteredFacilities.Num() - 1; i >= 0; --i)
+	{
+		if (ARoadFacility* Fac = RegisteredFacilities[i].Get()) Fac->Destroy();
+	}
+	RegisteredFacilities.Empty();
+
+	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get()) Dome->ApplyLoadedHomeLevel(0);
+
+	if (ALunarRover* Rover = RegisteredRover.Get())
+	{
+		Rover->SetActorLocation(FVector(480.0f, 0.0f, 0.0f));
+		Rover->SetDriveMode(EVehicleDriveMode::Stopped);
+		Rover->FuelPercent = 100.0f;
+		Rover->bHasThermalField = false;
+		Rover->ThermalFieldRadius = 0.0f;
+		Rover->bHasTeruTeruCharm = false;
+		Rover->bHasMiniBroomCharm = false;
+		Rover->bHasWindChimeCharm = false;
+		Rover->UnlockedTapeCount = 5;
+		Rover->CurrentTapeIndex = 0;
+		Rover->RefreshCharmsAndThermalVisual();
+	}
+
+	if (AMoonRabbitCompanion* Rabbit = RegisteredCompanion.Get())
+	{
+		Rabbit->ResetToWildNotFound(FVector(2150.0f, 520.0f, 0.0f));
+	}
+
+	if (Player)
+	{
+		if (Player->bInRover) Player->ToggleEnterExitRover();
+		Player->Inventory = FMoonInventory();
+		Player->PolaroidAlbum.Empty();
+		Player->SuitComfortPercent = 100.0f;
+		Player->SetActorLocation(FVector(180.0f, -210.0f, 100.0f));
+		Player->CloseMenuMode();
+		Player->ShowNotice(FText::FromString(TEXT("新旅程开始！你正站在月面家园穹顶前，走去门口的月球车按 [E] 上车出发吧~")), 8.5f);
+	}
+}
+
 FString UTerminatorSubsystem::GetMoonDayClockText() const
 {
 	const float Progress = GetLoopProgress(TerminatorCenterX);
@@ -432,7 +572,7 @@ bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 	if (ALunarRover* Rover = RegisteredRover.Get())
 	{
 		SaveObj->RoverWorldX = Rover->GetActorLocation().X;
-		SaveObj->RoverBattery = Rover->BatteryPercent;
+		SaveObj->RoverFuel = Rover->FuelPercent;
 		SaveObj->RoverThermalRadius = Rover->HasThermalField() ? Rover->ThermalFieldRadius : 0.0f;
 		SaveObj->CurrentTapeIndex = Rover->CurrentTapeIndex;
 		SaveObj->UnlockedTapeCount = Rover->UnlockedTapeCount;
@@ -456,6 +596,9 @@ bool UTerminatorSubsystem::SaveJourneyToDisk(AMoonTravelCharacter* Player)
 	{
 		SaveObj->RabbitStage = Rabbit->GrowthStage;
 		SaveObj->RabbitAffection = Rabbit->AffectionPoints;
+		SaveObj->RabbitMoodPercent = Rabbit->MoodPercent;
+		SaveObj->bRabbitStayingAtHome = Rabbit->bStayingAtHome;
+		SaveObj->bPendingDepartureChoice = bPendingDepartureChoice;
 		SaveObj->RabbitHeightCm = Rabbit->HeightCm;
 		SaveObj->TalkCareScore = Rabbit->TalkCareScore;
 		SaveObj->CoopExploreScore = Rabbit->CoopExploreScore;
@@ -495,7 +638,7 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 	if (ALunarRover* Rover = RegisteredRover.Get())
 	{
 		Rover->SetActorLocation(FVector(FMath::Clamp(SaveObj->RoverWorldX, 0.0f, LoopLength - 200.0f), 0.0f, 0.0f));
-		Rover->BatteryPercent = SaveObj->RoverBattery;
+		Rover->FuelPercent = SaveObj->RoverFuel;
 		if (SaveObj->HomeLevel >= 1 && SaveObj->RoverThermalRadius > 10.0f)
 		{
 			Rover->bHasThermalField = true;
@@ -515,6 +658,8 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 		SetTerminatorCenter(Rover->GetActorLocation().X + 400.0f);
 	}
 
+	bPendingDepartureChoice = SaveObj->bPendingDepartureChoice;
+
 	if (AHomeDomeBase* Dome = RegisteredHomeDome.Get())
 	{
 		Dome->ApplyLoadedHomeLevel(SaveObj->HomeLevel);
@@ -522,11 +667,19 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 
 	if (Player)
 	{
+		if (Player->bInRover) Player->ToggleEnterExitRover();
 		Player->Inventory = SaveObj->Inventory;
 		Player->PolaroidAlbum = SaveObj->PolaroidAlbum;
 		if (ALunarRover* Rover = RegisteredRover.Get())
 		{
-			Player->SetActorLocation(Rover->GetExitLocation());
+			if (IsLocationAtHome(Rover->GetActorLocation()))
+			{
+				Player->SetActorLocation(FVector(180.0f, -210.0f, 100.0f));
+			}
+			else
+			{
+				Player->SetActorLocation(Rover->GetExitLocation());
+			}
 		}
 	}
 
@@ -536,7 +689,7 @@ bool UTerminatorSubsystem::LoadJourneyFromDisk(AMoonTravelCharacter* Player)
 			SaveObj->RabbitStage, SaveObj->RabbitAffection, SaveObj->RabbitHeightCm,
 			SaveObj->TalkCareScore, SaveObj->CoopExploreScore, SaveObj->QuietCompanyScore,
 			SaveObj->EquippedAccessory, SaveObj->UnlockedAccessories, SaveObj->HeightMarks,
-			LastRecordedMood
+			LastRecordedMood, SaveObj->RabbitMoodPercent, SaveObj->bRabbitStayingAtHome
 		);
 	}
 

@@ -111,6 +111,52 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		return;
 	}
 
+	// ---- 分支 A：被安排留在家里看家（站在家园穹顶门口守候，玩家在外面越久她越思念掉心情！）----
+	if (bStayingAtHome)
+	{
+		bIsSleepy = false;
+		bBlanketTucked = false;
+		BlanketMesh->SetVisibility(false);
+
+		const FVector HomeWaitSpot(140.0f, -340.0f, 0.0f);
+		SetActorLocation(HomeWaitSpot);
+
+		if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
+		{
+			const bool bPlayerHome = Sub->IsLocationAtHome(PlayerPawn->GetActorLocation());
+			if (!bPlayerHome && !Sub->bPauseTerminatorMotion)
+			{
+				bGreetedReturningPlayer = false;
+				ApplyAwayTimeMoodDecay(DeltaTime);
+			}
+			else if (bPlayerHome && !bGreetedReturningPlayer)
+			{
+				bGreetedReturningPlayer = true;
+				if (MoodPercent < 65.0f)
+				{
+					SayBubble(FText::FromString(TEXT("你终于回来啦！一个人在家好安静呀，耳朵都等耷拉了…快摸摸我或者给我吃颗团子嘛！")), 9.0f);
+				}
+				else
+				{
+					SayBubble(FText::FromString(TEXT("欢迎回家！我乖乖把家里收拾得干干净净的，下次带我一起出去看蓝地球好不好？")), 8.0f);
+				}
+			}
+		}
+
+		// 心情越低兔耳越垂软
+		const float DroopAngle = (MoodPercent < 50.0f) ? 38.0f : 14.0f;
+		const float GentleWave = FMath::Sin(HopAnimTime * 2.2f) * 5.0f;
+		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -DroopAngle + GentleWave));
+		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, DroopAngle - GentleWave));
+		return;
+	}
+
+	// ---- 分支 B：跟着玩家出门旅行（心情温柔缓升）----
+	if (!Sub->bPauseTerminatorMotion)
+	{
+		MoodPercent = FMath::Clamp(MoodPercent + 0.08f * DeltaTime, 0.0f, 100.0f);
+	}
+
 	if (bStayingInRover || GrowthStage == ERabbitGrowthStage::BabyRabbit)
 	{
 		if (ALunarRover* Rover = Sub->GetRover())
@@ -222,6 +268,8 @@ void AMoonRabbitCompanion::AdoptRabbit()
 
 	GrowthStage = ERabbitGrowthStage::BabyRabbit;
 	bStayingInRover = true;
+	bStayingAtHome = false;
+	MoodPercent = 100.0f;
 	AffectionPoints = 10;
 	HeightCm = 76.0f;
 	EquippedAccessory = ERabbitAccessory::ReimuRibbon;
@@ -260,6 +308,7 @@ FText AMoonRabbitCompanion::PetAndChat(bool bFeedDango)
 	BlanketMesh->SetVisibility(false);
 
 	AffectionPoints += bFeedDango ? 12 : 6;
+	AdjustMood(bFeedDango ? 22.0f : 12.0f);
 	TalkCareScore += bFeedDango ? 2.5f : 1.5f;
 
 	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
@@ -323,6 +372,7 @@ FText AMoonRabbitCompanion::TuckBlanket()
 	bIsSleepy = false;
 	BlanketMesh->SetVisibility(true);
 	AffectionPoints += 10;
+	AdjustMood(16.0f);
 	QuietCompanyScore += 2.2f;
 	TalkCareScore += 1.5f;
 
@@ -392,6 +442,7 @@ FText AMoonRabbitCompanion::RespondToPlayerMood(EPlayerMoodTag Mood)
 	}
 
 	AffectionPoints += 12;
+	AdjustMood(18.0f);
 	TalkCareScore += 3.0f;
 
 	if (UMoonAudioSubsystem* Audio = GetWorld()->GetSubsystem<UMoonAudioSubsystem>())
@@ -578,11 +629,78 @@ ERabbitPersonalityBias AMoonRabbitCompanion::GetPersonalityBias() const
 	return ERabbitPersonalityBias::QuietGuardian;
 }
 
+FText AMoonRabbitCompanion::SetStayingAtHome(bool bStayHome)
+{
+	bStayingAtHome = bStayHome;
+	bGreetedReturningPlayer = true;
+
+	FText Msg;
+	if (bStayHome)
+	{
+		bStayingInRover = true;
+		SetActorLocation(FVector(140.0f, -340.0f, 0.0f));
+		Msg = FText::FromString(TEXT("嗯…好吧，那我乖乖留在家里看家，省下的燃料留给车子跑快点！不过你可别在外面太久呀，我会想你的…"));
+	}
+	else
+	{
+		bStayingInRover = true;
+		AdjustMood(15.0f);
+		Msg = FText::FromString(TEXT("太好啦！可以跟着你一起坐车看蓝地球咯！我已经在暖黄大侧窗旁坐好啦~（车载油耗与补给消耗增加）"));
+	}
+	SayBubble(Msg, 8.0f);
+	return Msg;
+}
+
+void AMoonRabbitCompanion::AdjustMood(float DeltaMood)
+{
+	MoodPercent = FMath::Clamp(MoodPercent + DeltaMood, 0.0f, 100.0f);
+}
+
+float AMoonRabbitCompanion::ApplyAwayTimeMoodDecay(float AwaySeconds)
+{
+	if (AwaySeconds <= 0.0f || GrowthStage == ERabbitGrowthStage::NotFound)
+	{
+		return 0.0f;
+	}
+	const float Loss = (AwaySeconds / 60.0f) * AwayMoodDecayPerMinute;
+	const float OldMood = MoodPercent;
+	MoodPercent = FMath::Clamp(MoodPercent - Loss, 5.0f, 100.0f);
+	return OldMood - MoodPercent;
+}
+
+void AMoonRabbitCompanion::ResetToWildNotFound(const FVector& WildLocation)
+{
+	GrowthStage = ERabbitGrowthStage::NotFound;
+	AffectionPoints = 0;
+	MoodPercent = 100.0f;
+	HeightCm = 72.0f;
+	TalkCareScore = 0.0f;
+	CoopExploreScore = 0.0f;
+	QuietCompanyScore = 0.0f;
+	bStayingInRover = true;
+	bStayingAtHome = false;
+	bIsSleepy = false;
+	bBlanketTucked = false;
+	EquippedAccessory = ERabbitAccessory::None;
+	UnlockedAccessories.Empty();
+	UnlockedAccessories.Add(ERabbitAccessory::None);
+	UnlockedAccessories.Add(ERabbitAccessory::ReimuRibbon);
+	HeightMarks.Empty();
+	BlanketMesh->SetVisibility(false);
+	SetActorLocation(WildLocation);
+	RefreshAppearanceForStage();
+	SayBubble(FText::FromString(TEXT("呜…好冷…有人路过吗？（靠近按 [E] 收养小月兔）")), 9999.0f);
+}
+
 FText AMoonRabbitCompanion::GetOffscreenCalloutText(float DistanceToRover, float PlayerTempC) const
 {
 	if (GrowthStage == ERabbitGrowthStage::NotFound)
 	{
 		return FText::FromString(TEXT("月球车方向（按 [H] 闪灯）"));
+	}
+	if (bStayingAtHome)
+	{
+		return FText::FromString(FString::Printf(TEXT("月球车方向（小月兔正独自留在家园等你 · 心情 %.0f%%）"), MoodPercent));
 	}
 
 	const bool bTooCold = PlayerTempC < 0.0f;
@@ -667,10 +785,13 @@ void AMoonRabbitCompanion::ApplyLoadedState(
 	ERabbitGrowthStage InStage, int32 InAffection, float InHeightCm,
 	float InTalk, float InCoop, float InQuiet,
 	ERabbitAccessory InEquipped, const TArray<ERabbitAccessory>& InUnlocked,
-	const TArray<FHeightMarkRecord>& InMarks, EPlayerMoodTag LastMood)
+	const TArray<FHeightMarkRecord>& InMarks, EPlayerMoodTag LastMood,
+	float InMoodPercent, bool bInStayingAtHome)
 {
 	GrowthStage = InStage;
 	AffectionPoints = InAffection;
+	MoodPercent = FMath::Clamp(InMoodPercent, 5.0f, 100.0f);
+	bStayingAtHome = bInStayingAtHome;
 	HeightCm = InHeightCm;
 	TalkCareScore = InTalk;
 	CoopExploreScore = InCoop;
