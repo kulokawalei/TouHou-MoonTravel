@@ -9,6 +9,7 @@
 
 class UStaticMeshComponent;
 class UProceduralMeshComponent;
+class UPointLightComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverDriveModeChanged, EVehicleDriveMode, NewMode);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverHornHonked, FText, CompanionReply);
@@ -283,6 +284,16 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> SeatedDriverPixelSprite;
+
+	// ---- E. HD-2D 陆行舰真实动态点光源（暖木车厢灯 / 车头大灯 / 阴阳玉恒温暖光）----
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Lighting")
+	TObjectPtr<UPointLightComponent> RoverCabinWarmLight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Lighting")
+	TObjectPtr<UPointLightComponent> RoverHeadlightPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components|Lighting")
+	TObjectPtr<UPointLightComponent> RoverThermalCoreLight;
 
 	bool bUsingPixelSprites = false;
 

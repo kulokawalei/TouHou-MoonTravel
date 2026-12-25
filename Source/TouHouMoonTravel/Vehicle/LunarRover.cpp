@@ -3,6 +3,7 @@
 #include "Vehicle/LunarRover.h"
 #include "Core/MoonPixelArtSubsystem.h"
 #include "ProceduralMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Companion/MoonRabbitCompanion.h"
@@ -229,6 +230,40 @@ ALunarRover::ALunarRover()
 	GreenhouseFlowerA2D = MakeRectPart(TEXT("GreenhouseFlowerA2D"), GreenhouseModuleRoot, FVector(-245.0f, -2.0f, 376.0f), FVector(0.56f, 0.08f, 0.82f), FLinearColor(0.42f, 0.96f, 0.58f, 1.0f));
 	GreenhouseFlowerB2D = MakeRectPart(TEXT("GreenhouseFlowerB2D"), GreenhouseModuleRoot, FVector(-185.0f, -2.0f, 382.0f), FVector(0.60f, 0.08f, 0.94f), FLinearColor(0.96f, 0.98f, 0.48f, 1.0f));
 	MakeRectPart(TEXT("Int2FRadioDesk"),   GreenhouseModuleRoot, FVector(-345.0f, -2.0f, 378.0f), FVector(0.95f, 0.08f, 0.86f), FLinearColor(0.68f, 0.46f, 0.98f, 1.0f));
+
+	// =========================================================================
+	// 6. HD-2D 像素受光动态点光源（放在精灵立牌前方 +Y 处，让像素法线吃满立体暖光！）
+	// =========================================================================
+	RoverCabinWarmLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RoverCabinWarmLight"));
+	RoverCabinWarmLight->SetupAttachment(RootScene);
+	RoverCabinWarmLight->SetRelativeLocation(FVector(55.0f, 145.0f, 395.0f));
+	RoverCabinWarmLight->bUseInverseSquaredFalloff = false;
+	RoverCabinWarmLight->LightFalloffExponent = 2.0f;
+	RoverCabinWarmLight->SetAttenuationRadius(1180.0f);
+	RoverCabinWarmLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.46f));
+	RoverCabinWarmLight->SetIntensity(4.5f);
+	RoverCabinWarmLight->SetCastShadows(false);
+
+	RoverHeadlightPoint = CreateDefaultSubobject<UPointLightComponent>(TEXT("RoverHeadlightPoint"));
+	RoverHeadlightPoint->SetupAttachment(RootScene);
+	RoverHeadlightPoint->SetRelativeLocation(FVector(960.0f, 150.0f, 240.0f));
+	RoverHeadlightPoint->bUseInverseSquaredFalloff = false;
+	RoverHeadlightPoint->LightFalloffExponent = 2.1f;
+	RoverHeadlightPoint->SetAttenuationRadius(1520.0f);
+	RoverHeadlightPoint->SetLightColor(FLinearColor(1.0f, 0.93f, 0.76f));
+	RoverHeadlightPoint->SetIntensity(7.8f);
+	RoverHeadlightPoint->SetCastShadows(false);
+
+	RoverThermalCoreLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RoverThermalCoreLight"));
+	RoverThermalCoreLight->SetupAttachment(RootScene);
+	RoverThermalCoreLight->SetRelativeLocation(FVector(-140.0f, 125.0f, 260.0f));
+	RoverThermalCoreLight->bUseInverseSquaredFalloff = false;
+	RoverThermalCoreLight->LightFalloffExponent = 2.0f;
+	RoverThermalCoreLight->SetAttenuationRadius(1050.0f);
+	RoverThermalCoreLight->SetLightColor(FLinearColor(1.0f, 0.62f, 0.22f));
+	RoverThermalCoreLight->SetIntensity(0.0f);
+	RoverThermalCoreLight->SetVisibility(false);
+	RoverThermalCoreLight->SetCastShadows(false);
 
 	TapePlaylist = {
 		FText::FromString(TEXT("竹取飞翔 ~ Lunar Terminus (Lo-fi 公路版)")),
@@ -563,16 +598,22 @@ void ALunarRover::UpdateVisuals(float DeltaTime)
 	SetColor(StatusYellowLamp2D, bYellowActive ? FLinearColor(1.0f, 0.85f, 0.18f, 1.0f) : FLinearColor(0.26f, 0.22f, 0.10f, 1.0f));
 	SetColor(StatusGreenLamp2D,  bGreenActive  ? FLinearColor(0.22f, 1.0f, 0.36f, 1.0f) : FLinearColor(0.10f, 0.24f, 0.12f, 1.0f));
 
-	// 5. 喇叭闪烁车头灯
+	// 5. 喇叭闪烁车头灯 & HD-2D 真实车头光束脉冲
 	if (HornFlashTimer > 0.0f)
 	{
 		HornFlashTimer -= DeltaTime;
 		const float Pulse = 1.0f + 0.55f * FMath::Abs(FMath::Sin(HornFlashTimer * 16.0f));
 		HeadlightBeam2D->SetRelativeScale3D(FVector(4.6f * Pulse, 2.2f * Pulse, 0.02f));
+		if (RoverHeadlightPoint) RoverHeadlightPoint->SetIntensity(9.5f * Pulse);
 	}
 	else
 	{
 		HeadlightBeam2D->SetRelativeScale3D(FVector(4.2f, 2.0f, 0.02f));
+		if (RoverHeadlightPoint) RoverHeadlightPoint->SetIntensity(7.8f);
+	}
+	if (RoverThermalCoreLight && HasThermalField())
+	{
+		RoverThermalCoreLight->SetIntensity(6.2f + 1.4f * FMath::Sin(AnimTime * 3.2f));
 	}
 
 	// 6. 1F 阴阳玉恒温核心旋转 & 2F 月见草花盆呼吸 & 车顶东方挂件摇摆
@@ -641,10 +682,27 @@ void ALunarRover::RefreshCharmsAndThermalVisual()
 		ThermalRing2D->SetVisibility(true);
 		const float RingScale = ThermalFieldRadius / 50.0f;
 		ThermalRing2D->SetRelativeScale3D(FVector(RingScale, RingScale, 0.01f));
+		if (RoverThermalCoreLight)
+		{
+			RoverThermalCoreLight->SetVisibility(true);
+			RoverThermalCoreLight->SetAttenuationRadius(FMath::Max(1050.0f, ThermalFieldRadius * 1.15f));
+			RoverThermalCoreLight->SetIntensity(6.2f);
+		}
 	}
 	else
 	{
 		ThermalRing2D->SetVisibility(false);
+		if (RoverThermalCoreLight)
+		{
+			RoverThermalCoreLight->SetVisibility(false);
+			RoverThermalCoreLight->SetIntensity(0.0f);
+		}
+	}
+
+	if (RoverCabinWarmLight)
+	{
+		// 打开娃娃屋双层剖面时，车厢暖木点光源拉亮温柔包裹小月兔与室内像素法线！
+		RoverCabinWarmLight->SetIntensity(bCutawayInteriorOpen ? 8.2f : 3.2f);
 	}
 
 	// 3. 2F 舱室模块显示 & 外部 6 扇小蓝窗点亮状态（越改装 2F 越温暖透亮！）

@@ -40,7 +40,14 @@ ACampTentActor::ACampTentActor()
 
 	CampfireLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CampfireLight"));
 	CampfireLight->SetupAttachment(RootScene);
-	CampfireLight->SetVisibility(false);
+	CampfireLight->SetRelativeLocation(FVector(120.0f, 115.0f, 120.0f));
+	CampfireLight->bUseInverseSquaredFalloff = false;
+	CampfireLight->LightFalloffExponent = 2.2f;
+	CampfireLight->SetAttenuationRadius(960.0f);
+	CampfireLight->SetLightColor(FLinearColor(1.0f, 0.56f, 0.22f));
+	CampfireLight->SetIntensity(8.2f);
+	CampfireLight->SetCastShadows(false);
+	CampfireLight->SetVisibility(true);
 }
 
 void ACampTentActor::BeginPlay()
@@ -73,6 +80,12 @@ void ACampTentActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	FlickerTime += DeltaTime * 5.0f;
+	if (CampfireLight)
+	{
+		// 烤团子炭火实时明暗跳动，照亮旁边玩家与小月兔的像素法线！
+		const float Flicker = 8.2f + 1.8f * FMath::Sin(FlickerTime * 1.7f) + 0.9f * FMath::Cos(FlickerTime * 3.1f);
+		CampfireLight->SetIntensity(Flicker);
+	}
 	if (CampPixelSprite)
 	{
 		const float CozyBreath = 1.0f + 0.015f * FMath::Sin(FlickerTime * 0.7f);

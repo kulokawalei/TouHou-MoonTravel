@@ -59,7 +59,13 @@ ARoadFacility::ARoadFacility()
 
 	FacilityLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FacilityLight"));
 	FacilityLight->SetupAttachment(RootScene);
-	FacilityLight->SetVisibility(false);
+	FacilityLight->SetRelativeLocation(FVector(0.0f, 110.0f, 185.0f));
+	FacilityLight->bUseInverseSquaredFalloff = false;
+	FacilityLight->LightFalloffExponent = 2.1f;
+	FacilityLight->SetAttenuationRadius(780.0f);
+	FacilityLight->SetIntensity(5.8f);
+	FacilityLight->SetCastShadows(false);
+	FacilityLight->SetVisibility(true);
 }
 
 void ARoadFacility::BeginPlay()
@@ -463,6 +469,29 @@ void ARoadFacility::RebuildVisualForType()
 	if (FacilityLight)
 	{
 		FacilityLight->SetLightColor(Recipe.AccentColor);
+		const bool bIsGlowingFacility =
+			(FacilityType == EFacilityType::ThermalBeacon) ||
+			(FacilityType == EFacilityType::MiniTorii) ||
+			(FacilityType == EFacilityType::GlowFlowerBed) ||
+			(FacilityType == EFacilityType::RadioRelay) ||
+			(FacilityType == EFacilityType::SolarCharger) ||
+			(FacilityType == EFacilityType::LowGravityPad);
+		FacilityLight->SetVisibility(bIsGlowingFacility);
+		if (FacilityType == EFacilityType::ThermalBeacon)
+		{
+			FacilityLight->SetAttenuationRadius(1080.0f);
+			FacilityLight->SetIntensity(8.6f);
+		}
+		else if (FacilityType == EFacilityType::GlowFlowerBed)
+		{
+			FacilityLight->SetAttenuationRadius(520.0f + GrowthLevel * 95.0f);
+			FacilityLight->SetIntensity(4.5f + GrowthLevel * 0.9f);
+		}
+		else
+		{
+			FacilityLight->SetAttenuationRadius(680.0f);
+			FacilityLight->SetIntensity(5.6f);
+		}
 	}
 
 	// 为全部 11 种路侧永久设施匹配专属像素精灵立牌！

@@ -62,6 +62,10 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Flat2DLight;
 
+	/** HD-2D 冷暖背光柔补光（确保像素法线背光面呈梦幻紫蓝而非死黑！） */
+	UPROPERTY()
+	TObjectPtr<UDirectionalLightComponent> NightFillLight;
+
 	bool bTriggeredDangoStallEvent = false;
 	bool bTriggeredMaribelCliffEvent = false;
 	bool bTriedAutoLoad = false;

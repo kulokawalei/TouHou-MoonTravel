@@ -54,8 +54,14 @@ AMoonRabbitCompanion::AMoonRabbitCompanion()
 
 	SoftAuraLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("SoftAuraLight"));
 	SoftAuraLight->SetupAttachment(RootScene);
-	SoftAuraLight->SetRelativeLocation(FVector(0.0f, 0.0f, 90.0f));
-	SoftAuraLight->SetVisibility(false);
+	SoftAuraLight->SetRelativeLocation(FVector(0.0f, 95.0f, 95.0f));
+	SoftAuraLight->bUseInverseSquaredFalloff = false;
+	SoftAuraLight->LightFalloffExponent = 2.2f;
+	SoftAuraLight->SetAttenuationRadius(340.0f);
+	SoftAuraLight->SetLightColor(FLinearColor(1.0f, 0.86f, 0.72f));
+	SoftAuraLight->SetIntensity(2.4f);
+	SoftAuraLight->SetCastShadows(false);
+	SoftAuraLight->SetVisibility(true);
 
 	UnlockedAccessories.Add(ERabbitAccessory::None);
 	UnlockedAccessories.Add(ERabbitAccessory::ReimuRibbon);

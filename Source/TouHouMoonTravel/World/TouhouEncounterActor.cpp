@@ -55,7 +55,14 @@ ATouhouEncounterActor::ATouhouEncounterActor()
 
 	EncounterLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("EncounterLight"));
 	EncounterLight->SetupAttachment(RootScene);
-	EncounterLight->SetVisibility(false);
+	EncounterLight->SetRelativeLocation(FVector(0.0f, 120.0f, 195.0f));
+	EncounterLight->bUseInverseSquaredFalloff = false;
+	EncounterLight->LightFalloffExponent = 2.0f;
+	EncounterLight->SetAttenuationRadius(980.0f);
+	EncounterLight->SetLightColor(FLinearColor(1.0f, 0.74f, 0.38f));
+	EncounterLight->SetIntensity(7.2f);
+	EncounterLight->SetCastShadows(false);
+	EncounterLight->SetVisibility(true);
 }
 
 void ATouhouEncounterActor::BeginPlay()
@@ -179,6 +186,11 @@ void ATouhouEncounterActor::BuildVisuals()
 				StallRoofMesh->SetVisibility(false);
 				CharAMesh->SetVisibility(false);
 				CharBMesh->SetVisibility(false);
+				if (EncounterLight)
+				{
+					EncounterLight->SetLightColor(bIsDango ? FLinearColor(1.0f, 0.72f, 0.34f) : FLinearColor(0.92f, 0.76f, 0.98f));
+					EncounterLight->SetIntensity(bIsDango ? 7.6f : 6.4f);
+				}
 				return;
 			}
 		}

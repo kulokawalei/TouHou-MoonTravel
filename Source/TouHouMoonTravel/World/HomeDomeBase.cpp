@@ -64,7 +64,14 @@ AHomeDomeBase::AHomeDomeBase()
 
 	WarmHomeLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WarmHomeLight"));
 	WarmHomeLight->SetupAttachment(RootScene);
-	WarmHomeLight->SetVisibility(false);
+	WarmHomeLight->SetRelativeLocation(FVector(0.0f, -340.0f, 340.0f));
+	WarmHomeLight->bUseInverseSquaredFalloff = false;
+	WarmHomeLight->LightFalloffExponent = 2.0f;
+	WarmHomeLight->SetAttenuationRadius(1850.0f);
+	WarmHomeLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.44f));
+	WarmHomeLight->SetIntensity(7.5f);
+	WarmHomeLight->SetCastShadows(false);
+	WarmHomeLight->SetVisibility(true);
 }
 
 void AHomeDomeBase::BeginPlay()
@@ -284,5 +291,6 @@ void AHomeDomeBase::RefreshHomeModules()
 		GreenhouseMesh->SetVisibility(HomeLevel >= 3);
 		TeaRoomMesh->SetVisibility(HomeLevel >= 4);
 	}
-	WarmHomeLight->SetIntensity(36000.0f + HomeLevel * 9000.0f);
+	WarmHomeLight->SetAttenuationRadius(1850.0f + HomeLevel * 220.0f);
+	WarmHomeLight->SetIntensity(7.2f + HomeLevel * 1.4f);
 }

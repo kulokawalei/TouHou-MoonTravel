@@ -132,6 +132,53 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 		NightFreezeZone2D->SetWorldLocation(FVector(CenterX - SafeHalf - 6000.0f, 0.0f, 4.0f));
 	}
 
+	// ---- HD-2D 动态晨昏线主光与夜空补光：根据玩家/陆行舰相对晨昏线位置实时扫过像素法线！ ----
+	if (Flat2DLight)
+	{
+		float FocusX = CenterX;
+		if (APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0))
+		{
+			FocusX = PlayerPawn->GetActorLocation().X;
+		}
+		else if (ALunarRover* RoverForLight = Sub->GetRover())
+		{
+			FocusX = RoverForLight->GetActorLocation().X;
+		}
+
+		// NormPos: -1.5(深蓝极寒黑夜) -> -1.0(夜界) -> 0.0(紫金黄昏中心) -> +1.0(昼界) -> +1.5(炽热金橙白昼)
+		const float NormPos = FMath::Clamp((FocusX - CenterX) / FMath::Max(1.0f, SafeHalf), -1.6f, 1.6f);
+		const float Alpha01 = FMath::Clamp((NormPos + 1.4f) / 2.8f, 0.0f, 1.0f);
+
+		// 方向光 Yaw 从左前(-62° 地球冷辉) 平滑扫向右前(-130° 白昼烈阳)，顺着 48° 镜头斜打在像素立牌法线上！
+		const float TargetYaw   = FMath::Lerp(-62.0f, -130.0f, Alpha01);
+		const float TargetPitch = FMath::Lerp(-28.0f, -38.0f,  Alpha01);
+		Flat2DLight->SetWorldRotation(FRotator(TargetPitch, TargetYaw, 0.0f));
+
+		FLinearColor SunColor;
+		float SunIntensity = 2.4f;
+		if (NormPos >= 0.0f)
+		{
+			const float T = FMath::Clamp(NormPos / 1.35f, 0.0f, 1.0f);
+			SunColor = FMath::Lerp(FLinearColor(1.00f, 0.88f, 0.82f), FLinearColor(1.00f, 0.84f, 0.52f), T);
+			SunIntensity = FMath::Lerp(2.55f, 4.95f, T);
+		}
+		else
+		{
+			const float T = FMath::Clamp(-NormPos / 1.35f, 0.0f, 1.0f);
+			SunColor = FMath::Lerp(FLinearColor(1.00f, 0.88f, 0.82f), FLinearColor(0.32f, 0.48f, 0.96f), T);
+			SunIntensity = FMath::Lerp(2.55f, 0.65f, T);
+		}
+		Flat2DLight->SetLightColor(SunColor);
+		Flat2DLight->SetIntensity(SunIntensity);
+
+		if (NightFillLight)
+		{
+			const FLinearColor FillCol = FMath::Lerp(FLinearColor(0.24f, 0.30f, 0.64f), FLinearColor(0.68f, 0.56f, 0.72f), Alpha01);
+			NightFillLight->SetLightColor(FillCol);
+			NightFillLight->SetIntensity(FMath::Lerp(0.42f, 0.75f, Alpha01));
+		}
+	}
+
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
 		const float RoverX = Rover->GetActorLocation().X;
@@ -339,14 +386,22 @@ void AMoonLoopDirector::BuildMoonSurfaceAndLines()
 		BlueEarth2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
 	}
 
-	// 9. 顺着 48° 镜头方向斜照的柔和无阴影平光，确保地面与所有 2D 立牌正面均匀明亮！
+	// 9. HD-2D 晨昏线动态主方向光 + 紫蓝柔补光（顺着 48° 镜头斜照像素法线，关闭扁片投影！）
 	Flat2DLight = NewObject<UDirectionalLightComponent>(this, TEXT("Flat2DLight"));
 	Flat2DLight->SetupAttachment(RootScene);
-	Flat2DLight->SetWorldRotation(FRotator(-55.0f, -90.0f, 0.0f));
-	Flat2DLight->SetLightColor(FLinearColor(1.0f, 0.98f, 0.95f));
-	Flat2DLight->SetIntensity(3.4f);
+	Flat2DLight->SetWorldRotation(FRotator(-34.0f, -108.0f, 0.0f));
+	Flat2DLight->SetLightColor(FLinearColor(1.0f, 0.90f, 0.80f));
+	Flat2DLight->SetIntensity(2.65f);
 	Flat2DLight->SetCastShadows(false);
 	Flat2DLight->RegisterComponent();
+
+	NightFillLight = NewObject<UDirectionalLightComponent>(this, TEXT("NightFillLight"));
+	NightFillLight->SetupAttachment(RootScene);
+	NightFillLight->SetWorldRotation(FRotator(-22.0f, -68.0f, 0.0f));
+	NightFillLight->SetLightColor(FLinearColor(0.38f, 0.42f, 0.74f));
+	NightFillLight->SetIntensity(0.58f);
+	NightFillLight->SetCastShadows(false);
+	NightFillLight->RegisterComponent();
 }
 
 void AMoonLoopDirector::SpawnCoreActors()

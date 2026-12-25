@@ -36,8 +36,14 @@ AMoonScrapPickup::AMoonScrapPickup()
 	}
 
 	GlowLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("GlowLight"));
-	GlowLight->SetupAttachment(VisualMesh);
-	GlowLight->SetVisibility(false);
+	GlowLight->SetupAttachment(RootScene);
+	GlowLight->SetRelativeLocation(FVector(0.0f, 75.0f, 35.0f));
+	GlowLight->bUseInverseSquaredFalloff = false;
+	GlowLight->LightFalloffExponent = 2.2f;
+	GlowLight->SetAttenuationRadius(340.0f);
+	GlowLight->SetIntensity(2.8f);
+	GlowLight->SetCastShadows(false);
+	GlowLight->SetVisibility(true);
 }
 
 void AMoonScrapPickup::BeginPlay()
@@ -107,6 +113,10 @@ void AMoonScrapPickup::RefreshVisualColor()
 	if (UMaterialInstanceDynamic* MID = VisualMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+	if (GlowLight)
+	{
+		GlowLight->SetLightColor(Color);
 	}
 
 	// 接入统一像素风拾荒道具精灵（钛板废料箱 / 发光金新月遗物 / 博丽御札樱花漂流物）
