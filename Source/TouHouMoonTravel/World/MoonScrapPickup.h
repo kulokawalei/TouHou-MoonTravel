@@ -8,6 +8,7 @@
 #include "MoonScrapPickup.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 
 /**
@@ -57,6 +58,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> VisualMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> ScrapPixelSprite;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> GlowLight;

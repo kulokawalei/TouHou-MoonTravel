@@ -8,6 +8,7 @@
 #include "HomeDomeBase.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class AMoonTravelCharacter;
 
@@ -73,6 +74,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> TeaRoomMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> HomePixelSprite;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> WarmHomeLight;

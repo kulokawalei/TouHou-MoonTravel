@@ -8,6 +8,7 @@
 #include "RoadFacility.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class AMoonTravelCharacter;
 
@@ -89,6 +90,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> AreaRingMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> FacilityPixelSprite;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> FacilityLight;

@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/TouhouEncounterActor.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Player/MoonTravelCharacter.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
@@ -67,10 +69,18 @@ void ATouhouEncounterActor::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 	AnimTime += DeltaTime;
 
-	// 48° 2D 纸片立牌轻轻上下呼吸蹦跳
-	const float Bob = FMath::Abs(FMath::Sin(AnimTime * 2.6f)) * 14.0f;
-	CharAMesh->SetRelativeLocation(FVector(-75.0f, 45.0f, 75.0f + Bob));
-	CharBMesh->SetRelativeLocation(FVector(75.0f, 45.0f, 75.0f + (14.0f - Bob)));
+	// 像素风客串立牌温柔呼吸浮律（未接入贴图时保留旧蹦跳）
+	if (EncounterPixelSprite)
+	{
+		const float GentleBreath = 1.0f + 0.014f * FMath::Sin(AnimTime * 2.4f);
+		EncounterPixelSprite->SetRelativeScale3D(FVector(1.0f, 1.0f, GentleBreath));
+	}
+	else
+	{
+		const float Bob = FMath::Abs(FMath::Sin(AnimTime * 2.6f)) * 14.0f;
+		CharAMesh->SetRelativeLocation(FVector(-75.0f, 45.0f, 75.0f + Bob));
+		CharBMesh->SetRelativeLocation(FVector(75.0f, 45.0f, 75.0f + (14.0f - Bob)));
+	}
 }
 
 void ATouhouEncounterActor::SetupEncounter(ETouhouEncounterKind InKind)
@@ -144,6 +154,36 @@ void ATouhouEncounterActor::InteractWithEncounter(AMoonTravelCharacter* Player)
 
 void ATouhouEncounterActor::BuildVisuals()
 {
+	if (UWorld* World = GetWorld())
+	{
+		if (UMoonPixelArtSubsystem* PixelSub = World->GetSubsystem<UMoonPixelArtSubsystem>())
+		{
+			const bool bIsDango = (EncounterKind == ETouhouEncounterKind::RingoSeiranDangoStall);
+			const FString PngFile = bIsDango ? TEXT("dango_stall.png") : TEXT("secret_sealing_club.png");
+			const float TargetW = bIsDango ? 540.0f : 660.0f;
+
+			if (!EncounterPixelSprite)
+			{
+				EncounterPixelSprite = PixelSub->CreatePixelSpriteQuad(
+					this, RootScene, TEXT("EncounterPixelSprite"),
+					PngFile, TargetW, 0.0f, true, false, FVector(0.0f, -20.0f, 10.0f));
+			}
+			else
+			{
+				PixelSub->UpdatePixelSpriteQuad(EncounterPixelSprite, PngFile, TargetW, 0.0f, true, false);
+			}
+
+			if (EncounterPixelSprite)
+			{
+				StallBaseMesh->SetVisibility(false);
+				StallRoofMesh->SetVisibility(false);
+				CharAMesh->SetVisibility(false);
+				CharBMesh->SetVisibility(false);
+				return;
+			}
+		}
+	}
+
 	if (EncounterKind == ETouhouEncounterKind::RingoSeiranDangoStall)
 	{
 		StallBaseMesh->SetRelativeLocation(FVector(0.0f, -55.0f, 80.0f));

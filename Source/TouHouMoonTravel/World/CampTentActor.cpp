@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/CampTentActor.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -53,12 +55,32 @@ void ACampTentActor::BeginPlay()
 	{
 		M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.40f, 0.14f, 1.0f));
 	}
+
+	if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+	{
+		CampPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("CampPixelSprite"),
+			TEXT("camp_tent.png"), 450.0f, 0.0f, true, false, FVector(20.0f, -45.0f, 10.0f));
+		if (CampPixelSprite)
+		{
+			TentCanopyMesh->SetVisibility(false);
+			StoveMesh->SetVisibility(false);
+		}
+	}
 }
 
 void ACampTentActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	FlickerTime += DeltaTime * 5.0f;
-	const float Pulse = 1.0f + 0.16f * FMath::Sin(FlickerTime);
-	StoveMesh->SetRelativeScale3D(FVector(0.75f * Pulse, 0.12f, 0.75f * Pulse));
+	if (CampPixelSprite)
+	{
+		const float CozyBreath = 1.0f + 0.015f * FMath::Sin(FlickerTime * 0.7f);
+		CampPixelSprite->SetRelativeScale3D(FVector(1.0f, 1.0f, CozyBreath));
+	}
+	else
+	{
+		const float Pulse = 1.0f + 0.16f * FMath::Sin(FlickerTime);
+		StoveMesh->SetRelativeScale3D(FVector(0.75f * Pulse, 0.12f, 0.75f * Pulse));
+	}
 }

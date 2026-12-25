@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "Companion/MoonRabbitCompanion.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
@@ -71,6 +73,24 @@ void AMoonRabbitCompanion::BeginPlay()
 	if (auto* BlkMID = BlanketMesh->CreateAndSetMaterialInstanceDynamic(0))   BlkMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.96f, 0.72f, 0.56f, 1.0f));
 
 	BlanketMesh->SetVisibility(false);
+
+	// 接入统一像素风小月兔三阶段精灵（幼兔期 / 成长期 / 少女期实时换装换身高！）
+	if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+	{
+		RabbitPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("RabbitPixelSprite"),
+			TEXT("rabbit_baby.png"), 0.0f, 112.0f, true, false, FVector(0.0f, 4.0f, 10.0f));
+		if (RabbitPixelSprite)
+		{
+			BodyMesh->SetVisibility(false);
+			HeadMesh->SetVisibility(false);
+			LeftEarMesh->SetVisibility(false);
+			RightEarMesh->SetVisibility(false);
+			AccessoryMesh->SetVisibility(false);
+			BlanketMesh->SetVisibility(false);
+		}
+	}
+
 	RefreshAppearanceForStage();
 	RefreshAccessoryVisual();
 
@@ -102,6 +122,10 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		const float Shiver = FMath::Sin(HopAnimTime * 14.0f) * 8.0f;
 		LeftEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, -26.0f + Shiver));
 		RightEarMesh->SetRelativeRotation(FRotator(0.0f, 0.0f, 26.0f - Shiver));
+		if (RabbitPixelSprite)
+		{
+			RabbitPixelSprite->SetRelativeLocation(FVector(FMath::Sin(HopAnimTime * 28.0f) * 3.5f, 4.0f, 10.0f));
+		}
 		return;
 	}
 
@@ -188,12 +212,17 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 			// 相对于陆行舰体做 X/Z 双向平滑移动，支持上下 1F/2F 甲板走动！
 			const float DesiredLocalX = DesiredWorldLoc.X - Rover->GetActorLocation().X;
 			const float DesiredLocalZ = DesiredWorldLoc.Z;
-			const bool bWalkingInside = (FMath::Abs(DesiredLocalX - InteriorLocalOffsetX) > 6.0f) || (FMath::Abs(DesiredLocalZ - InteriorLocalOffsetZ) > 6.0f);
+			const float DeltaX = DesiredLocalX - InteriorLocalOffsetX;
+			if (FMath::Abs(DeltaX) > 6.0f)
+			{
+				FacingSignX = (DeltaX > 0.0f) ? 1.0f : -1.0f;
+			}
+			const bool bWalkingInside = (FMath::Abs(DeltaX) > 6.0f) || (FMath::Abs(DesiredLocalZ - InteriorLocalOffsetZ) > 6.0f);
 			InteriorLocalOffsetX = FMath::FInterpTo(InteriorLocalOffsetX, DesiredLocalX, DeltaTime, 2.2f);
 			InteriorLocalOffsetZ = FMath::FInterpTo(InteriorLocalOffsetZ, DesiredLocalZ, DeltaTime, 2.4f);
 
 			const float StepHop = bWalkingInside ? FMath::Abs(FMath::Sin(HopAnimTime * 9.0f)) * 10.0f : FMath::Sin(HopAnimTime * 2.8f) * 2.5f;
-			const float YLayer = Rover->bCutawayInteriorOpen ? 6.0f : 23.0f; // 外壳合上时贴在蓝玻璃内侧清晰可见！
+			const float YLayer = Rover->bCutawayInteriorOpen ? 6.0f : 24.0f; // 外壳合上时贴在蓝玻璃内侧清晰可见！
 			SetActorLocation(FVector(Rover->GetActorLocation().X + InteriorLocalOffsetX, YLayer, InteriorLocalOffsetZ + StepHop));
 		}
 
@@ -228,6 +257,8 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 			}
 			else if (Dist2D > 45.0f)
 			{
+				const float MoveDX = OffsetTarget.X - MyLoc.X;
+				if (FMath::Abs(MoveDX) > 5.0f) FacingSignX = (MoveDX > 0.0f) ? 1.0f : -1.0f;
 				FVector NewLoc = FMath::VInterpTo(MyLoc, FVector(OffsetTarget.X, OffsetTarget.Y, 0.0f), DeltaTime, 4.2f);
 				NewLoc.Z = FMath::Abs(FMath::Sin(HopAnimTime * 8.5f)) * 22.0f;
 				SetActorLocation(NewLoc);
@@ -239,7 +270,18 @@ void AMoonRabbitCompanion::Tick(float DeltaTime)
 		}
 	}
 
-	// 2D 纸片立牌兔耳动画（绕 Roll / 平面内左右软萌摇晃，打瞌睡时垂耳！）
+	// 2D 纸片立牌兔耳动画 + 像素精灵呼吸/打瞌睡/左右翻面动画
+	if (RabbitPixelSprite)
+	{
+		const float BreathZ = (bIsSleepy || bBlanketTucked)
+			? (0.94f + 0.04f * FMath::Sin(HopAnimTime * 2.0f))
+			: (1.0f + 0.025f * FMath::Sin(HopAnimTime * 3.6f));
+		const float TiltRoll = (bIsSleepy || bBlanketTucked) ? (6.0f * FMath::Sin(HopAnimTime * 1.4f)) : (2.0f * FMath::Sin(HopAnimTime * 3.0f));
+		RabbitPixelSprite->SetRelativeLocation(FVector(0.0f, 4.0f, bStayingInRover ? 0.0f : 10.0f));
+		RabbitPixelSprite->SetRelativeRotation(FRotator(0.0f, 0.0f, TiltRoll));
+		RabbitPixelSprite->SetRelativeScale3D(FVector(FacingSignX, 1.0f, BreathZ));
+	}
+
 	if (bIsSleepy || bBlanketTucked)
 	{
 		const float Nod = FMath::Sin(HopAnimTime * 1.6f) * 8.0f;
@@ -401,7 +443,7 @@ FText AMoonRabbitCompanion::TuckBlanket()
 	bStayingInRover = true;
 	bBlanketTucked = true;
 	bIsSleepy = false;
-	BlanketMesh->SetVisibility(true);
+	BlanketMesh->SetVisibility(RabbitPixelSprite == nullptr);
 	AffectionPoints += 10;
 	AdjustMood(16.0f);
 	QuietCompanyScore += 2.2f;
@@ -896,6 +938,33 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 	RightEarMesh->SetRelativeLocation(FVector(22.0f, 0.0f, 68.0f));
 	RightEarMesh->SetRelativeScale3D(FVector(0.24f, 0.08f, EarLen));
 
+	if (RabbitPixelSprite)
+	{
+		if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+		{
+			FString SpriteFile = TEXT("rabbit_baby.png");
+			float SpriteHeight = 108.0f;
+			if (GrowthStage == ERabbitGrowthStage::GrowingRabbit)
+			{
+				SpriteFile = TEXT("rabbit_growing.png");
+				SpriteHeight = 148.0f;
+			}
+			else if (GrowthStage == ERabbitGrowthStage::MaidenRabbit)
+			{
+				SpriteFile = TEXT("rabbit_maiden.png");
+				SpriteHeight = 178.0f;
+			}
+			PixelSub->UpdatePixelSpriteQuad(RabbitPixelSprite, SpriteFile, 0.0f, SpriteHeight, true, false);
+		}
+		BodyMesh->SetVisibility(false);
+		HeadMesh->SetVisibility(false);
+		LeftEarMesh->SetVisibility(false);
+		RightEarMesh->SetVisibility(false);
+		AccessoryMesh->SetVisibility(false);
+		BlanketMesh->SetVisibility(false);
+		return;
+	}
+
 	if (BodyMatInst)
 	{
 		BodyMatInst->SetVectorParameterValue(TEXT("Color"), OutfitColor);
@@ -905,6 +974,11 @@ void AMoonRabbitCompanion::RefreshAppearanceForStage()
 
 void AMoonRabbitCompanion::RefreshAccessoryVisual()
 {
+	if (RabbitPixelSprite)
+	{
+		AccessoryMesh->SetVisibility(false);
+		return;
+	}
 	if (GrowthStage == ERabbitGrowthStage::NotFound || EquippedAccessory == ERabbitAccessory::None)
 	{
 		AccessoryMesh->SetVisibility(false);

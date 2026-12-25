@@ -8,6 +8,7 @@
 #include "LunarRover.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverDriveModeChanged, EVehicleDriveMode, NewMode);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRoverHornHonked, FText, CompanionReply);
@@ -272,6 +273,18 @@ protected:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMeshComponent>> BogieWheels2D; // 3 组三角履带内的 9 只滚动负重轮
+
+	// ---- D. 统一像素风双层陆行舰精灵层（自动替换占位方块，保留红黄绿指示灯/天线红灯/恒温环/东方挂件！）----
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> ExteriorPixelSprite;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> InteriorPixelSprite;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> SeatedDriverPixelSprite;
+
+	bool bUsingPixelSprites = false;
 
 	float CurrentSpeed = 0.0f;
 	float HornFlashTimer = 0.0f;

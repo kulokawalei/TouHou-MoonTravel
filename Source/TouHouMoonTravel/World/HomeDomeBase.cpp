@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/HomeDomeBase.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
@@ -73,6 +75,13 @@ void AHomeDomeBase::BeginPlay()
 	if (auto* M2 = RabbitBedroomMesh->CreateAndSetMaterialInstanceDynamic(0)) M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.76f, 0.86f, 1.0f));
 	if (auto* M3 = GreenhouseMesh->CreateAndSetMaterialInstanceDynamic(0))    M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.45f, 0.92f, 0.58f, 1.0f));
 	if (auto* M4 = TeaRoomMesh->CreateAndSetMaterialInstanceDynamic(0))       M4->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.86f, 0.68f, 0.42f, 1.0f));
+
+	if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+	{
+		HomePixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("HomePixelSprite"),
+			TEXT("home_dome.png"), 1180.0f, 0.0f, true, false, FVector(0.0f, -540.0f, 10.0f));
+	}
 
 	RefreshHomeModules();
 
@@ -259,8 +268,21 @@ void AHomeDomeBase::ApplyLoadedHomeLevel(int32 LoadedLevel)
 
 void AHomeDomeBase::RefreshHomeModules()
 {
-	RabbitBedroomMesh->SetVisibility(HomeLevel >= 2);
-	GreenhouseMesh->SetVisibility(HomeLevel >= 3);
-	TeaRoomMesh->SetVisibility(HomeLevel >= 4);
+	if (HomePixelSprite)
+	{
+		MainDomeMesh->SetVisibility(false);
+		RabbitBedroomMesh->SetVisibility(false);
+		GreenhouseMesh->SetVisibility(false);
+		TeaRoomMesh->SetVisibility(false);
+
+		const float ScaleFactor = 0.92f + HomeLevel * 0.08f;
+		HomePixelSprite->SetRelativeScale3D(FVector(ScaleFactor, 1.0f, ScaleFactor));
+	}
+	else
+	{
+		RabbitBedroomMesh->SetVisibility(HomeLevel >= 2);
+		GreenhouseMesh->SetVisibility(HomeLevel >= 3);
+		TeaRoomMesh->SetVisibility(HomeLevel >= 4);
+	}
 	WarmHomeLight->SetIntensity(36000.0f + HomeLevel * 9000.0f);
 }

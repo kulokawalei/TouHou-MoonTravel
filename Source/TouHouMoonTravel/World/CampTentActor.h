@@ -7,6 +7,7 @@
 #include "CampTentActor.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 
 /**
@@ -33,6 +34,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> StoveMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> CampPixelSprite;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> CampfireLight;

@@ -7,6 +7,7 @@
 #include "TouhouEncounterActor.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class AMoonTravelCharacter;
 
@@ -63,6 +64,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> CharBMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> EncounterPixelSprite;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> EncounterLight;

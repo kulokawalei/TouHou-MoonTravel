@@ -10,6 +10,7 @@
 class USpringArmComponent;
 class UCameraComponent;
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class ACampTentActor;
 
 /**
@@ -220,6 +221,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> BackpackMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> PlayerPixelSprite;
 
 	float FacingSignX = 1.0f;
 	float WalkBobTime = 0.0f;

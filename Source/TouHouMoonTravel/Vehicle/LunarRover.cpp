@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "Vehicle/LunarRover.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Companion/MoonRabbitCompanion.h"
@@ -315,6 +317,40 @@ void ALunarRover::BeginPlay()
 		}
 	}
 
+	// 接入统一像素风双层履带陆行舰（外部工业硬核涂装 + 内部双层暖木娃娃屋剖面 + 驾驶座玩家身影！）
+	if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+	{
+		ExteriorPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("ExteriorPixelSprite"),
+			TEXT("landship_exterior.png"), 1520.0f, 0.0f, true, false, FVector(40.0f, 18.0f, 10.0f));
+		InteriorPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("InteriorPixelSprite"),
+			TEXT("landship_interior.png"), 1520.0f, 0.0f, true, false, FVector(40.0f, -12.0f, 10.0f));
+		SeatedDriverPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, TEXT("SeatedDriverPixelSprite"),
+			TEXT("player_astronaut.png"), 0.0f, 148.0f, true, false, FVector(585.0f, 2.0f, 290.0f));
+
+		if (ExteriorPixelSprite && InteriorPixelSprite)
+		{
+			bUsingPixelSprites = true;
+			// 隐去旧方块骨架，仅保留地面恒温保护圆环、车头地面灯扇、天线闪灯与三色状态叠加灯！
+			for (UStaticMeshComponent* M : AllMeshes)
+			{
+				if (!M) continue;
+				if (M == ThermalRing2D || M == HeadlightBeam2D || M == AntennaBeaconLight2D || M == TeruTeruCharm2D || M == MiniBroomCharm2D || M == WindChimeCharm2D)
+				{
+					continue;
+				}
+				M->SetVisibility(false);
+			}
+			// 精准对齐像素陆行舰的天线顶端红灯与东方小挂件位置
+			AntennaBeaconLight2D->SetRelativeLocation(FVector(-444.0f, 24.0f, 960.0f));
+			TeruTeruCharm2D->SetRelativeLocation(FVector(550.0f, 24.0f, 645.0f));
+			MiniBroomCharm2D->SetRelativeLocation(FVector(-380.0f, 24.0f, 845.0f));
+			WindChimeCharm2D->SetRelativeLocation(FVector(-585.0f, 24.0f, 840.0f));
+		}
+	}
+
 	RefreshCharmsAndThermalVisual();
 
 	if (UTerminatorSubsystem* Sub = GetWorld()->GetSubsystem<UTerminatorSubsystem>())
@@ -485,6 +521,15 @@ void ALunarRover::Tick(float DeltaTime)
 
 void ALunarRover::UpdateVisuals(float DeltaTime)
 {
+	// 像素陆行舰行驶时的细腻履带微震动（停稳时纹丝不动，开动时有重型机械碾过月尘的厚重感！）
+	if (bUsingPixelSprites)
+	{
+		const float RumbleZ = (FMath::Abs(CurrentSpeed) > 8.0f) ? (FMath::Abs(FMath::Sin(AnimTime * 12.0f)) * 4.5f) : 0.0f;
+		if (ExteriorPixelSprite) ExteriorPixelSprite->SetRelativeLocation(FVector(40.0f, 18.0f, 10.0f + RumbleZ));
+		if (InteriorPixelSprite) InteriorPixelSprite->SetRelativeLocation(FVector(40.0f, -12.0f, 10.0f + RumbleZ));
+		if (SeatedDriverPixelSprite) SeatedDriverPixelSprite->SetRelativeLocation(FVector(585.0f, 2.0f, 290.0f + RumbleZ));
+	}
+
 	// 1. 停车时【人员梯】平滑液压放下接地，发车巡航时自动向上收起！
 	const float TargetLadder = (FMath::Abs(CurrentSpeed) < 12.0f) ? 1.0f : 0.0f;
 	LadderDeployAlpha = FMath::FInterpTo(LadderDeployAlpha, TargetLadder, DeltaTime, 5.0f);
@@ -548,33 +593,47 @@ void ALunarRover::UpdateVisuals(float DeltaTime)
 	}
 
 	// 7. 同步 2F 身高刻痕尺标记 + 尾部货箱满载露角视觉
-	if (Sub)
+	if (!bUsingPixelSprites)
 	{
-		if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+		if (Sub)
 		{
-			const float AlphaH = FMath::Clamp((Rabbit->HeightCm - 70.0f) / 90.0f, 0.0f, 1.0f);
-			HeightMarkPin2D->SetRelativeLocation(FVector(122.0f, 0.0f, FMath::Lerp(352.0f, 448.0f, AlphaH)));
-			HeightMarkPin2D->SetVisibility(Rabbit->GrowthStage != ERabbitGrowthStage::NotFound);
+			if (AMoonRabbitCompanion* Rabbit = Sub->GetCompanion())
+			{
+				const float AlphaH = FMath::Clamp((Rabbit->HeightCm - 70.0f) / 90.0f, 0.0f, 1.0f);
+				HeightMarkPin2D->SetRelativeLocation(FVector(122.0f, 0.0f, FMath::Lerp(352.0f, 448.0f, AlphaH)));
+				HeightMarkPin2D->SetVisibility(Rabbit->GrowthStage != ERabbitGrowthStage::NotFound);
+			}
 		}
-	}
-	if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
-	{
-		const int32 TotalCargo = Player->Inventory.BasicAlloy + Player->Inventory.MoonCapitalRelic + Player->Inventory.GensokyoDrift;
-		CargoOverflowDecor2D->SetVisibility(TotalCargo >= 12);
+		if (AMoonTravelCharacter* Player = Cast<AMoonTravelCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)))
+		{
+			const int32 TotalCargo = Player->Inventory.BasicAlloy + Player->Inventory.MoonCapitalRelic + Player->Inventory.GensokyoDrift;
+			CargoOverflowDecor2D->SetVisibility(TotalCargo >= 12);
+		}
 	}
 }
 
 void ALunarRover::RefreshCharmsAndThermalVisual()
 {
 	// 1. 娃娃屋双层剖面核心切换：上车/车厢互动时隐藏灰装甲外壳，完整露出 1F+2F+舰桥内部！
-	MainExteriorRoot->SetVisibility(!bCutawayInteriorOpen, true);
-	SeatedDriver2D->SetVisibility(bPlayerInside);
+	if (bUsingPixelSprites)
+	{
+		MainExteriorRoot->SetVisibility(false, true);
+		MainInteriorRoot->SetVisibility(false, true);
+		if (ExteriorPixelSprite) ExteriorPixelSprite->SetVisibility(!bCutawayInteriorOpen);
+		if (InteriorPixelSprite) InteriorPixelSprite->SetVisibility(bCutawayInteriorOpen);
+		if (SeatedDriverPixelSprite) SeatedDriverPixelSprite->SetVisibility(bCutawayInteriorOpen && bPlayerInside);
+	}
+	else
+	{
+		MainExteriorRoot->SetVisibility(!bCutawayInteriorOpen, true);
+		SeatedDriver2D->SetVisibility(bPlayerInside);
+	}
 
 	// 2. 东方挂件与 1F 阴阳玉恒温核心（解锁恒温带时，车身侧裙蓝导轨同步转为温暖金橙护盾光！）
 	TeruTeruCharm2D->SetVisibility(bHasTeruTeruCharm);
 	MiniBroomCharm2D->SetVisibility(bHasMiniBroomCharm);
 	WindChimeCharm2D->SetVisibility(bHasWindChimeCharm);
-	InteriorThermalCore2D->SetVisibility(HasThermalField());
+	InteriorThermalCore2D->SetVisibility(!bUsingPixelSprites && HasThermalField());
 	SetColor(ChassisNeonRail2D, HasThermalField() ? FLinearColor(1.0f, 0.65f, 0.18f, 1.0f) : ColFenderNeonBlue);
 
 	if (HasThermalField())
@@ -589,8 +648,8 @@ void ALunarRover::RefreshCharmsAndThermalVisual()
 	}
 
 	// 3. 2F 舱室模块显示 & 外部 6 扇小蓝窗点亮状态（越改装 2F 越温暖透亮！）
-	LivingBedroomModuleRoot->SetVisibility(bHasLivingTrailer, true);
-	GreenhouseModuleRoot->SetVisibility(bHasGreenhouseTrailer, true);
+	LivingBedroomModuleRoot->SetVisibility(!bUsingPixelSprites && bHasLivingTrailer, true);
+	GreenhouseModuleRoot->SetVisibility(!bUsingPixelSprites && bHasGreenhouseTrailer, true);
 
 	for (int32 i = 0; i < Floor2Windows2D.Num(); ++i)
 	{
@@ -816,43 +875,43 @@ void ALunarRover::UpgradeThermalField(float TargetOrBonusRadius)
 
 FVector ALunarRover::GetLadderWorldLocation() const
 {
-	// 前中履带之间的人员梯精确坐标
-	return GetActorLocation() + FVector(130.0f, 180.0f, 0.0f);
+	// 前中履带之间的人员梯精确坐标（精准对齐像素陆行舰人员梯）
+	return GetActorLocation() + FVector(176.0f, 180.0f, 0.0f);
 }
 
 FVector ALunarRover::GetExitLocation() const
 {
 	// 下车时从人员梯稳稳落到月面上！
-	return GetActorLocation() + FVector(130.0f, 240.0f, 92.0f);
+	return GetActorLocation() + FVector(176.0f, 240.0f, 92.0f);
 }
 
 FVector ALunarRover::GetPassengerSeatWorldLocation() const
 {
-	// 车头巨型全景蓝玻璃副驾观景位（高高俯瞰月面，外壳合上时能隔窗看见她挥手！）
-	return GetActorLocation() + FVector(455.0f, 6.0f, 232.0f);
+	// 车头巨型全景蓝玻璃副驾观景位（像素陆行舰舰桥软座，外壳合上时能隔窗看见她挥手！）
+	return GetActorLocation() + FVector(495.0f, 6.0f, 290.0f);
 }
 
 TArray<FVector> ALunarRover::GetInteriorActivityWorldLocations() const
 {
 	const FVector Base = GetActorLocation();
 	TArray<FVector> Spots;
-	// 0: 巨型全景蓝玻璃副驾看地球
-	Spots.Add(Base + FVector(455.0f, 6.0f, 232.0f));
-	// 1: 2F 前段暖木茶室（矮茶桌 & 身高刻痕尺旁）
-	Spots.Add(Base + FVector(215.0f, 6.0f, 336.0f));
-	// 2: 1F 气闸室 & 工坊张望
-	Spots.Add(Base + FVector(85.0f,  6.0f, 170.0f));
+	// 0: 巨型全景蓝玻璃副驾软座看地球
+	Spots.Add(Base + FVector(495.0f, 6.0f, 290.0f));
+	// 1: 2F 右段暖木茶室（茶壶矮桌 & 墙边身高刻痕尺！）
+	Spots.Add(Base + FVector(265.0f, 6.0f, 438.0f));
+	// 2: 1F 气闸室 & 宇航服架前张望
+	Spots.Add(Base + FVector(215.0f, 6.0f, 212.0f));
 
-	// 3: 2F 中段女儿专属樱粉成长卧室 & 照片墙
+	// 3: 2F 中段女儿专属樱粉成长卧室 & 拍立得照片墙
 	if (bHasLivingTrailer)
 	{
-		Spots.Add(Base + FVector(-35.0f, 6.0f, 336.0f));
+		Spots.Add(Base + FVector(-35.0f, 6.0f, 438.0f));
 	}
 
-	// 4: 2F 后段发光月见草温室 & 铃仙跨星球电台
+	// 4: 2F 左段发光月见草花架 & 铃仙紫色电台
 	if (bHasGreenhouseTrailer)
 	{
-		Spots.Add(Base + FVector(-220.0f, 6.0f, 336.0f));
+		Spots.Add(Base + FVector(-260.0f, 6.0f, 438.0f));
 	}
 	return Spots;
 }
@@ -861,9 +920,9 @@ FVector ALunarRover::GetRabbitSleepWorldLocation() const
 {
 	if (bHasLivingTrailer)
 	{
-		// 2F 中段女儿专属樱粉软床！
-		return GetActorLocation() + FVector(-35.0f, 6.0f, 360.0f);
+		// 2F 中段女儿专属兔耳樱粉软床！
+		return GetActorLocation() + FVector(-40.0f, 6.0f, 456.0f);
 	}
-	// 未装修 2F 卧室前，先蜷在 2F 暖木茶室的软毯上打盹
-	return GetActorLocation() + FVector(215.0f, 6.0f, 338.0f);
+	// 未装修 2F 卧室前，先蜷在 2F 暖木茶室榻榻米上打盹
+	return GetActorLocation() + FVector(265.0f, 6.0f, 438.0f);
 }

@@ -8,6 +8,7 @@
 #include "MoonRabbitCompanion.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class UMaterialInstanceDynamic;
 
@@ -207,6 +208,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> BlanketMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UProceduralMeshComponent> RabbitPixelSprite;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UPointLightComponent> SoftAuraLight;
 
 	UPROPERTY()
@@ -223,6 +227,7 @@ protected:
 	float InteriorWanderTimer = 9.0f;
 	float InteriorLocalOffsetX = 455.0f;
 	float InteriorLocalOffsetZ = 232.0f;
+	float FacingSignX = 1.0f;
 
 	void RefreshAppearanceForStage();
 	void RefreshAccessoryVisual();

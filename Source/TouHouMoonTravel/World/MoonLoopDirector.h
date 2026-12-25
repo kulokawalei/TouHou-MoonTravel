@@ -7,6 +7,7 @@
 #include "MoonLoopDirector.generated.h"
 
 class UStaticMeshComponent;
+class UProceduralMeshComponent;
 class UDirectionalLightComponent;
 
 /**
@@ -33,6 +34,9 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> BlueEarth2D;
 
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> BlueEarthPixel2D;
+
 	/** 持续自主移动的 2D 晨昏线色带与高亮前后边界线 */
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> HabitableBand2D;
@@ -51,6 +55,9 @@ protected:
 
 	UPROPERTY()
 	TObjectPtr<UStaticMeshComponent> GapRift2D;
+
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> GapRiftPixel2D;
 
 	UPROPERTY()
 	TObjectPtr<UDirectionalLightComponent> Flat2DLight;

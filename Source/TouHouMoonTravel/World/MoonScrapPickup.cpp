@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/MoonScrapPickup.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -57,9 +59,16 @@ void AMoonScrapPickup::Tick(float DeltaTime)
 	Loc.Z = BaseZ + FMath::Sin(FloatTime) * 14.0f;
 	SetActorLocation(Loc);
 
-	const float Pulse = 1.0f + 0.10f * FMath::Cos(FloatTime);
-	const float BaseSize = (Category == EScrapCategory::BasicAlloy) ? 0.64f : 0.78f;
-	VisualMesh->SetRelativeScale3D(FVector(BaseSize * Pulse, 0.08f, BaseSize * Pulse));
+	const float Pulse = 1.0f + 0.08f * FMath::Cos(FloatTime);
+	if (ScrapPixelSprite)
+	{
+		ScrapPixelSprite->SetRelativeScale3D(FVector(Pulse, 1.0f, Pulse));
+	}
+	else
+	{
+		const float BaseSize = (Category == EScrapCategory::BasicAlloy) ? 0.64f : 0.78f;
+		VisualMesh->SetRelativeScale3D(FVector(BaseSize * Pulse, 0.08f, BaseSize * Pulse));
+	}
 }
 
 void AMoonScrapPickup::ConfigureScrap(EScrapCategory InCategory, const FText& InName, const FText& InComment, int32 InQuantity)
@@ -98,5 +107,36 @@ void AMoonScrapPickup::RefreshVisualColor()
 	if (UMaterialInstanceDynamic* MID = VisualMesh->CreateAndSetMaterialInstanceDynamic(0))
 	{
 		MID->SetVectorParameterValue(TEXT("Color"), Color);
+	}
+
+	// 接入统一像素风拾荒道具精灵（钛板废料箱 / 发光金新月遗物 / 博丽御札樱花漂流物）
+	if (UWorld* World = GetWorld())
+	{
+		if (UMoonPixelArtSubsystem* PixelSub = World->GetSubsystem<UMoonPixelArtSubsystem>())
+		{
+			FString PngFile = TEXT("scrap_alloy.png");
+			switch (Category)
+			{
+			case EScrapCategory::BasicAlloy:       PngFile = TEXT("scrap_alloy.png"); break;
+			case EScrapCategory::MoonCapitalRelic: PngFile = TEXT("scrap_relic.png"); break;
+			case EScrapCategory::GensokyoDrift:    PngFile = TEXT("scrap_drift.png"); break;
+			}
+
+			if (!ScrapPixelSprite)
+			{
+				ScrapPixelSprite = PixelSub->CreatePixelSpriteQuad(
+					this, RootScene, TEXT("ScrapPixelSprite"),
+					PngFile, 0.0f, 112.0f, false, false, FVector(0.0f, 4.0f, 18.0f));
+			}
+			else
+			{
+				PixelSub->UpdatePixelSpriteQuad(ScrapPixelSprite, PngFile, 0.0f, 112.0f, false, false);
+			}
+
+			if (ScrapPixelSprite)
+			{
+				VisualMesh->SetVisibility(false);
+			}
+		}
 	}
 }

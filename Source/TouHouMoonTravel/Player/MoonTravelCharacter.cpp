@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "Player/MoonTravelCharacter.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
@@ -115,7 +117,21 @@ void AMoonTravelCharacter::BeginPlay()
 	if (auto* M2 = HelmetMesh->CreateAndSetMaterialInstanceDynamic(0))       M2->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.98f, 0.80f, 0.28f, 1.0f));
 	if (auto* M3 = BackpackMesh->CreateAndSetMaterialInstanceDynamic(0))     M3->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.94f, 0.96f, 0.99f, 1.0f));
 
-	ShowNotice(FText::FromString(TEXT("48° 2D 纸片月面晨昏线：每圈 = 12 分钟月球日！宜居带宽 72m 可从容拾荒，车初始无温度带，按 [Q] 慢速伴行同速追光~")), 9.5f);
+	// 接入统一像素风宇航员精灵（自动保留脚步跳跃与 2D 左右翻面！）
+	if (UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>())
+	{
+		PlayerPixelSprite = PixelSub->CreatePixelSpriteQuad(
+			this, PaperVisualRoot, TEXT("PlayerPixelSprite"),
+			TEXT("player_astronaut.png"), 0.0f, 188.0f, true, false, FVector(0.0f, 6.0f, 10.0f));
+		if (PlayerPixelSprite)
+		{
+			SuitBodyMesh->SetVisibility(false);
+			HelmetMesh->SetVisibility(false);
+			BackpackMesh->SetVisibility(false);
+		}
+	}
+
+	ShowNotice(FText::FromString(TEXT("像素风月面晨昏线：每圈 = 12 分钟月球日！宜居带宽 72m 可从容拾荒，车初始无温度带，按 [Q] 慢速伴行同速追光~")), 9.5f);
 }
 
 void AMoonTravelCharacter::Tick(float DeltaTime)
@@ -139,7 +155,7 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 	const bool bTitleView = (CurrentMenuMode == EMoonMenuMode::TitleScreen);
 	const bool bIntimateMood = bTitleView || bAmbientCruiseMode || (CurrentMenuMode == EMoonMenuMode::CampTreehole) || (ActiveCampTent != nullptr);
 	const float DesiredPitch = bIntimateMood ? -38.0f : (bInRover ? -40.0f : -50.0f);
-	const float DesiredOrthoWidth = bTitleView ? 3600.0f : (bAmbientCruiseMode ? 4050.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2350.0f : (bInRover ? 3750.0f : 3100.0f)));
+	const float DesiredOrthoWidth = bTitleView ? 3750.0f : (bAmbientCruiseMode ? 4200.0f : (CurrentMenuMode == EMoonMenuMode::CampTreehole ? 2350.0f : (bInRover ? 3950.0f : 3150.0f)));
 
 	FRotator CurBoomRot = CameraBoom->GetRelativeRotation();
 	CurBoomRot.Pitch = FMath::FInterpTo(CurBoomRot.Pitch, DesiredPitch, DeltaTime, 3.2f);
@@ -164,8 +180,8 @@ void AMoonTravelCharacter::Tick(float DeltaTime)
 
 	if (bInRover && Rover)
 	{
-		// 上车后相机锚定在陆行舰中心略靠上位置，完整展示 1F/2F 双层剖面与顶部太阳能板、天线阵列！
-		SetActorLocation(Rover->GetActorLocation() + FVector(0.0f, 0.0f, 320.0f));
+		// 上车后相机锚定在像素陆行舰中心略靠上位置，完整展示 1F/2F 双层剖面与顶部太阳能板、天线阵列！
+		SetActorLocation(Rover->GetActorLocation() + FVector(30.0f, 0.0f, 410.0f));
 	}
 	else if (Sub)
 	{

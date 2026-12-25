@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/MoonLoopDirector.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
 #include "Vehicle/LunarRover.h"
@@ -94,7 +96,12 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 	}
 
 	RiftAnimTime += DeltaTime;
-	if (GapRift2D)
+	if (GapRiftPixel2D)
+	{
+		const float Pulse = 1.0f + 0.08f * FMath::Sin(RiftAnimTime * 2.5f);
+		GapRiftPixel2D->SetWorldScale3D(FVector(Pulse, 1.0f, Pulse));
+	}
+	else if (GapRift2D)
 	{
 		const float Pulse = 1.0f + 0.14f * FMath::Sin(RiftAnimTime * 2.5f);
 		GapRift2D->SetWorldScale3D(FVector(12.0f * Pulse, 0.14f, 2.6f * Pulse));
@@ -128,9 +135,14 @@ void AMoonLoopDirector::Tick(float DeltaTime)
 	if (ALunarRover* Rover = Sub->GetRover())
 	{
 		const float RoverX = Rover->GetActorLocation().X;
-		if (BlueEarth2D)
+		const FVector EarthPos(RoverX + 420.0f, -(Sub->MapHalfWidthY + 860.0f), 660.0f);
+		if (BlueEarthPixel2D)
 		{
-			BlueEarth2D->SetWorldLocation(FVector(RoverX + 420.0f, -(Sub->MapHalfWidthY + 860.0f), 620.0f));
+			BlueEarthPixel2D->SetWorldLocation(EarthPos);
+		}
+		else if (BlueEarth2D)
+		{
+			BlueEarth2D->SetWorldLocation(EarthPos);
 		}
 
 		const EMoonLoopSegment Seg = Sub->GetSegmentAtX(RoverX);
@@ -279,28 +291,53 @@ void AMoonLoopDirector::BuildMoonSurfaceAndLines()
 		FVector(0.60f, (HalfY * 2.0f) / 100.0f, 0.04f),
 		FLinearColor(1.0f, 0.84f, 0.30f, 1.0f));
 
-	// 6. 玉兔捣药场遗迹 2D 立牌白玉柱列 + 巨型圆石臼（按 360m 跑道舒展排布）
+	// 6. 玉兔捣药场遗迹像素白玉柱列 + 巨型圆石臼（按 360m 跑道舒展排布）
+	UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>();
 	for (int32 p = 0; p < 5; ++p)
 	{
+		const FVector PillarLoc(8600.0f + p * 1150.0f, -1080.0f, 10.0f);
+		if (PixelSub && PixelSub->CreatePixelSpriteQuad(this, RootScene, *FString::Printf(TEXT("JadePillarPixel_%d"), p), TEXT("jade_pillar.png"), 0.0f, 360.0f, true, false, PillarLoc))
+		{
+			continue;
+		}
 		AddFlatRect2D(*FString::Printf(TEXT("JadePillar2D_%d"), p),
-			FVector(8600.0f + p * 1150.0f, -1080.0f, 165.0f),
+			FVector(PillarLoc.X, PillarLoc.Y, 165.0f),
 			FVector(0.75f, 0.10f, 3.3f),
 			FLinearColor(0.90f, 0.88f, 0.96f, 1.0f));
 	}
-	AddFlatRect2D(TEXT("GiantJadeMortar2D"), FVector(10600.0f, 980.0f, 115.0f), FVector(2.8f, 0.12f, 2.3f), FLinearColor(0.92f, 0.86f, 0.72f, 1.0f));
+	if (!PixelSub || !PixelSub->CreatePixelSpriteQuad(this, RootScene, TEXT("GiantJadeMortarPixel"), TEXT("jade_mortar.png"), 0.0f, 290.0f, true, false, FVector(10600.0f, 980.0f, 10.0f)))
+	{
+		AddFlatRect2D(TEXT("GiantJadeMortar2D"), FVector(10600.0f, 980.0f, 115.0f), FVector(2.8f, 0.12f, 2.3f), FLinearColor(0.92f, 0.86f, 0.72f, 1.0f));
+	}
 
-	// 7. 隙间漂流带 2D 立牌紫黑隙间裂缝（高悬在北侧空中脉动！）
-	GapRift2D = AddFlatRect2D(TEXT("YukariGapRift2D"),
-		FVector(19000.0f, -1450.0f, 460.0f),
-		FVector(12.0f, 0.14f, 2.6f),
-		FLinearColor(0.62f, 0.18f, 0.82f, 1.0f));
+	// 7. 隙间漂流带像素紫黑隙间裂缝（高悬在北侧空中脉动，带红丝带与眨眼金瞳！）
+	if (PixelSub)
+	{
+		GapRiftPixel2D = PixelSub->CreatePixelSpriteQuad(this, RootScene, TEXT("YukariGapPixel2D"),
+			TEXT("yukari_gap.png"), 960.0f, 0.0f, false, false, FVector(19000.0f, -1450.0f, 480.0f));
+	}
+	if (!GapRiftPixel2D)
+	{
+		GapRift2D = AddFlatRect2D(TEXT("YukariGapRift2D"),
+			FVector(19000.0f, -1450.0f, 460.0f),
+			FVector(12.0f, 0.14f, 2.6f),
+			FLinearColor(0.62f, 0.18f, 0.82f, 1.0f));
+	}
 
-	// 8. 48° 俯斜镜头上缘漆黑宇宙天幕中竖立的巨大蓝色地球 2D 纸片！
-	BlueEarth2D = AddFlatCircle2D(TEXT("BlueEarth2D"),
-		FVector(1200.0f, -(HalfY + 860.0f), 620.0f),
-		FVector(11.5f, 0.14f, 11.5f),
-		FLinearColor(0.22f, 0.58f, 0.98f, 1.0f));
-	BlueEarth2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+	// 8. 48° 俯斜镜头上缘漆黑宇宙天幕中悬垂的像素风蓝色地球！
+	if (PixelSub)
+	{
+		BlueEarthPixel2D = PixelSub->CreatePixelSpriteQuad(this, RootScene, TEXT("BlueEarthPixel2D"),
+			TEXT("blue_earth.png"), 1260.0f, 1260.0f, false, false, FVector(1200.0f, -(HalfY + 860.0f), 660.0f));
+	}
+	if (!BlueEarthPixel2D)
+	{
+		BlueEarth2D = AddFlatCircle2D(TEXT("BlueEarth2D"),
+			FVector(1200.0f, -(HalfY + 860.0f), 620.0f),
+			FVector(11.5f, 0.14f, 11.5f),
+			FLinearColor(0.22f, 0.58f, 0.98f, 1.0f));
+		BlueEarth2D->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+	}
 
 	// 9. 顺着 48° 镜头方向斜照的柔和无阴影平光，确保地面与所有 2D 立牌正面均匀明亮！
 	Flat2DLight = NewObject<UDirectionalLightComponent>(this, TEXT("Flat2DLight"));
@@ -321,11 +358,15 @@ void AMoonLoopDirector::SpawnCoreActors()
 	GetWorld()->SpawnActor<ALunarRover>(ALunarRover::StaticClass(), FVector(820.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
 	GetWorld()->SpawnActor<AMoonRabbitCompanion>(AMoonRabbitCompanion::StaticClass(), FVector(2550.0f, 520.0f, 0.0f), FRotator::ZeroRotator, Params);
 
-	// 静海旧港小月兔身边的 2D 立牌废墟柱
-	AddFlatRect2D(TEXT("RabbitFindRuins2D"),
-		FVector(2740.0f, 520.0f, 95.0f),
-		FVector(1.3f, 0.10f, 1.9f),
-		FLinearColor(0.84f, 0.80f, 0.90f, 1.0f));
+	// 静海旧港小月兔身边的像素废墟玉柱
+	UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>();
+	if (!PixelSub || !PixelSub->CreatePixelSpriteQuad(this, RootScene, TEXT("RabbitFindRuinsPixel"), TEXT("jade_pillar.png"), 0.0f, 230.0f, true, false, FVector(2740.0f, 520.0f, 10.0f)))
+	{
+		AddFlatRect2D(TEXT("RabbitFindRuins2D"),
+			FVector(2740.0f, 520.0f, 95.0f),
+			FVector(1.3f, 0.10f, 1.9f),
+			FLinearColor(0.84f, 0.80f, 0.90f, 1.0f));
+	}
 
 	if (ATouhouEncounterActor* DangoStall = GetWorld()->SpawnActor<ATouhouEncounterActor>(ATouhouEncounterActor::StaticClass(), FVector(12400.0f, -520.0f, 0.0f), FRotator::ZeroRotator, Params))
 	{
@@ -391,13 +432,20 @@ void AMoonLoopDirector::SpawnSegmentScrapsAndLandmarks()
 		}
 	}
 
-	// 2D 扁平环形山圆坑占位装饰（铺满整条 360m 月面）
+	// 2D 像素风扁平环形山圆坑贴地装饰（铺满整条 360m 月面）
+	UMoonPixelArtSubsystem* PixelSub = GetWorld()->GetSubsystem<UMoonPixelArtSubsystem>();
 	for (int32 i = 0; i < 64; ++i)
 	{
 		const float CraterX = 500.0f + i * 550.0f;
 		const float SideSign = (i % 2 == 0) ? 1.0f : -1.0f;
 		const float CraterY = SideSign * FMath::FRandRange(340.0f, 2100.0f);
 		const float CraterScale = FMath::FRandRange(0.95f, 2.3f);
+		if (PixelSub && PixelSub->CreatePixelSpriteQuad(
+			this, RootScene, *FString::Printf(TEXT("MoonCraterPixel_%d"), i),
+			TEXT("moon_crater.png"), 185.0f * CraterScale, 0.0f, false, true, FVector(CraterX, CraterY, 9.8f)))
+		{
+			continue;
+		}
 		AddFlatCircle2D(*FString::Printf(TEXT("MoonCrater2D_%d"), i),
 			FVector(CraterX, CraterY, 7.0f),
 			FVector(CraterScale, CraterScale, 0.02f),

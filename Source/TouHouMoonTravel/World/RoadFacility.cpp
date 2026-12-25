@@ -1,6 +1,8 @@
 // Copyright TouHou MoonTravel. All Rights Reserved.
 
 #include "World/RoadFacility.h"
+#include "Core/MoonPixelArtSubsystem.h"
+#include "ProceduralMeshComponent.h"
 #include "World/MoonScrapPickup.h"
 #include "Systems/TerminatorSubsystem.h"
 #include "Systems/MoonAudioManager.h"
@@ -461,5 +463,47 @@ void ARoadFacility::RebuildVisualForType()
 	if (FacilityLight)
 	{
 		FacilityLight->SetLightColor(Recipe.AccentColor);
+	}
+
+	// 为全部 11 种路侧永久设施匹配专属像素精灵立牌！
+	if (UWorld* World = GetWorld())
+	{
+		if (UMoonPixelArtSubsystem* PixelSub = World->GetSubsystem<UMoonPixelArtSubsystem>())
+		{
+			FString PngFile = TEXT("facility_beacon.png");
+			float TargetH = 220.0f;
+			switch (FacilityType)
+			{
+			case EFacilityType::ThermalBeacon:    PngFile = TEXT("facility_beacon.png");   TargetH = 265.0f; break;
+			case EFacilityType::SolarCharger:     PngFile = TEXT("facility_solar.png");    TargetH = 235.0f; break;
+			case EFacilityType::MagneticBin:      PngFile = TEXT("facility_bin.png");      TargetH = 180.0f; break;
+			case EFacilityType::LowGravityPad:    PngFile = TEXT("facility_jump.png");     TargetH = 120.0f; break;
+			case EFacilityType::PhotoStand:       PngFile = TEXT("facility_photo.png");    TargetH = 205.0f; break;
+			case EFacilityType::StargazeBench:    PngFile = TEXT("facility_bench.png");    TargetH = 145.0f; break;
+			case EFacilityType::GraffitiSignpost: PngFile = TEXT("facility_sign.png");     TargetH = 205.0f; break;
+			case EFacilityType::GlowFlowerBed:    PngFile = TEXT("facility_flower.png");   TargetH = 135.0f + GrowthLevel * 22.0f; break;
+			case EFacilityType::MiniTorii:        PngFile = TEXT("torii_gate.png");        TargetH = 315.0f; break;
+			case EFacilityType::RadioRelay:       PngFile = TEXT("facility_relay.png");    TargetH = 290.0f; break;
+			case EFacilityType::DangoExchangeBox: PngFile = TEXT("facility_dangobox.png"); TargetH = 205.0f; break;
+			}
+
+			if (!FacilityPixelSprite)
+			{
+				FacilityPixelSprite = PixelSub->CreatePixelSpriteQuad(
+					this, RootScene, TEXT("FacilityPixelSprite"),
+					PngFile, 0.0f, TargetH, true, false, FVector(0.0f, 0.0f, 10.0f));
+			}
+			else
+			{
+				PixelSub->UpdatePixelSpriteQuad(FacilityPixelSprite, PngFile, 0.0f, TargetH, true, false);
+			}
+
+			if (FacilityPixelSprite)
+			{
+				BaseMesh->SetVisibility(false);
+				TopAccentMesh->SetVisibility(false);
+				SecondaryDecorMesh->SetVisibility(false);
+			}
+		}
 	}
 }
